@@ -9,6 +9,10 @@ Every number in the paper comes from the process below, and every raw sample goe
 - No other load; record `uptime` before and after each session.
 
 ## Builds
+- Pin the whole toolchain with Nix (a flake or a pinned nixpkgs revision): the C compilers, `perf`, and
+  CPython, Lua 5.4, LuaJIT and Node for the comparisons. Plumlang's own Nix package
+  (`packaging/nix/package.nix`, the same derivation as nixpkgs `plum`, NixOS/nixpkgs#592489) builds from
+  a hash-pinned source, so the artifact can rebuild every measured binary exactly.
 - One binary per configuration, all from tagged commits: the 2.1.4 baseline, then each specialisation
   added one at a time (ablation), plus the release build (LTO + PGO). Same compiler and flags otherwise.
 - Record each binary's SHA-256 next to its results.

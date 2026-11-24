@@ -2,3 +2,11 @@
 \todo{Instruction count growth (177 after \#119) and how we keep it honest: tests/bytecode-documented.sh.}
 \todo{Build: LTO + PGO; the macOS Mach-O LTO symbol clash we found (\#173/\#181) as a reproducibility note.}
 \todo{Correctness: golden tests, identical error messages/lines vs. the unspecialised compiler.}
+
+\paragraph{Availability.}
+\todo{One paragraph: \plum is Apache-2.0; prebuilt binaries for Linux, macOS and Windows; packaged for
+Homebrew, winget, aqua/mise and Nix (nixpkgs \texttt{plum}, in review as NixOS/nixpkgs\#592489: update
+when merged); WebAssembly build on npm and in the browser playground.}
+\todo{Reproducibility: the nixpkgs derivation pins the source by hash and builds from source, so
+readers can rebuild the exact evaluated VM; the artifact uses Nix to pin the compiler and the
+comparison interpreters (CPython, Lua, LuaJIT, Node).}
