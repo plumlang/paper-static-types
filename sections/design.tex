@@ -71,12 +71,39 @@ receiver in slot 0 and the arguments after it, where the caller pushed them, so 
 no values.
 
 \subsection{Cheaper calls}\label{sec:design-frames}
-\todo{\#120, merging: leaner frames (no closure pointer; 32-bit base; one word for flags and a tail-call
-count); \texttt{CALL\_GLOBAL} and \texttt{CALL\_SELF} for calls to declared functions without pushing the
-function; one shared return path that drops references in place while other holders remain; self tail
-calls (\texttt{TAIL\_SELF}) outside \texttt{try}, with traces that report the elided frames; inlining of
-single-expression functions that cannot fail (int \texttt{+ - *} can overflow, so they are never
-inlined). Write up once \#183 is merged.}
+A call in 2.1.4 pushed the function value, pushed the arguments, and entered a general routine that
+checked the step and recursion limits, found room on the stack, and built a frame holding a closure
+pointer. Profiling showed that the cost was the number of instructions per call, not stalls: branch
+mispredictions were about 0.1\%. \todo{Per-call instruction and cycle counts, re-measured per METHODOLOGY.md.}
+The compiler now removes work in five ways.
+\begin{itemize}
+  \item \textbf{Leaner frames.} A frame no longer stores a closure pointer: a closure's captured
+    variables are reached through the function value, which a closure call always leaves under slot 0.
+    The base is 32 bits, and one word records whether a function value sits under slot 0 together with a
+    tail-call count. Arguments stay where the caller pushed them and become slots $0..n$.
+  \item \textbf{Known callees.} A call to a function declared at module level compiles to
+    \texttt{CALL\_GLOBAL}, and a function calling itself to \texttt{CALL\_SELF}; neither pushes the
+    function value or tests it for being unset. The rare checks (step limit, recursion limit, a new stack
+    segment) share one branch. Methods (\cref{sec:design-calls}) use the same frame setup.
+  \item \textbf{One return path.} Every return instruction drops the frame's references inline while
+    the object has other holders, calling into the runtime only when an object may be freed. Methods
+    benefit most: their \texttt{self} almost always has another holder.
+  \item \textbf{Self tail calls.} \texttt{return f(\dots)} inside \texttt{f}, outside any \texttt{try},
+    becomes \texttt{TAIL\_SELF}, which reuses the frame, so such recursion never reaches the recursion
+    limit. It still counts as a step, and a stack trace reports the frame once with the number of
+    elided calls (\texttt{in countdown, line 5 (after 25 tail calls)}).
+  \item \textbf{Inlining.} A function whose body is one expression that cannot fail, such as
+    comparisons, boolean logic, floating-point arithmetic and bitwise integer operations, is compiled
+    in place of its calls, and the inlined code carries the call's line. Integer \texttt{+}, \texttt{-}
+    and \texttt{*} can overflow, so functions using them are never inlined: an error inside them must
+    show their frame. The language specification states that such calls are not frames or steps.
+\end{itemize}
+Static types make the first two safe without guards: the checker has proven the callee's arity and
+parameter types, and a module-level function cannot be reassigned. None of these changes keep state on
+the C stack between instructions, use thread-local storage or write to bytecode, so they remain
+compatible with isolates.
+\todo{Results (CI paired run, development only): fib $-57.6\%$, collatz $-23.6\%$, cart $-13.6\%$,
+mandelbrot $-7.7\%$, the rest within $\pm2.5\%$; re-measure.}
 
 \subsection{Value representation}
 \todo{\#121: 8-byte NaN-boxed values, and how 64-bit ints fit. In progress.}
