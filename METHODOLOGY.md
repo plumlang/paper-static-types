@@ -1,0 +1,31 @@
+# Measurement methodology
+
+The CI benchmarks in `plumlang/bench` catch regressions; they are not good enough for a paper.
+Every number in the paper comes from the process below, and every raw sample goes in `data/`.
+
+## Machine
+- One fixed, otherwise idle Linux machine (record CPU model, microcode, kernel, compiler versions).
+- Frequency scaling off (`performance` governor), turbo off, SMT sibling idle, process pinned with `taskset`.
+- No other load; record `uptime` before and after each session.
+
+## Builds
+- One binary per configuration, all from tagged commits: the 2.1.4 baseline, then each specialisation
+  added one at a time (ablation), plus the release build (LTO + PGO). Same compiler and flags otherwise.
+- Record each binary's SHA-256 next to its results.
+
+## Runs
+- Per benchmark and configuration: at least 30 process invocations, interleaved across configurations
+  (A B C … then shuffled order), discarding nothing silently.
+- Plumlang has no JIT, so no warm-up within a process; check this by timing iterations within one run.
+- Report the median with a 95% bootstrap confidence interval of the ratio (Kalibera & Jones),
+  not best-of-N.
+- Also collect `perf stat`: cycles, instructions, branch misses, cache misses.
+
+## Comparisons
+- CPython 3.x (with and without its specialising interpreter where possible), Lua 5.4, LuaJIT with
+  `-joff`, Node `--jitless`: interpreters against interpreters. JIT numbers only as context.
+- Same algorithm in every language (`bench/python`, `bench/lua`, `bench/node`); note any difference.
+
+## Reproducibility
+- `scripts/` drives everything from a clean checkout; `data/` holds raw CSV; figures are generated,
+  never edited by hand. Plan an artifact submission.

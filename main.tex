@@ -1,0 +1,51 @@
+% Static Types, Fast Bytecode
+% Build: make        (latexmk; output main.pdf)
+% For submission: switch `review` -> final options and set `anonymous` if the venue is double-blind.
+\documentclass[sigplan,screen,review,anonymous=false]{acmart}
+
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xspace}
+\input{macros}
+
+\setcopyright{none}
+\acmConference[Draft]{Draft}{2026}{}
+\settopmatter{printacmref=false}
+
+\begin{document}
+
+\title{Static Types, Fast Bytecode}
+\subtitle{Compile-Time Specialisation in a Reference-Counted Virtual Machine}
+
+\author{Ayushman Bhattacharya}
+\affiliation{\institution{TODO affiliation}\country{India}}
+\email{TODO}
+
+\author{Anwesha Chakraborty}
+\affiliation{\institution{TODO affiliation}\country{India}}
+\email{TODO}
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\keywords{bytecode interpreters, static typing, specialisation, reference counting, copy-on-write}
+
+\maketitle
+
+\input{sections/introduction}
+\input{sections/background}
+\input{sections/design}
+\input{sections/implementation}
+\input{sections/evaluation}
+\input{sections/related}
+\input{sections/conclusion}
+
+\begin{acks}
+\input{sections/acknowledgements}
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

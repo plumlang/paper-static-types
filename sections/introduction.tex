@@ -1,0 +1,12 @@
+\section{Introduction}\label{sec:intro}
+\todo{The problem: interpreters for typed languages often throw types away and pay for dynamic checks.}
+\todo{The thesis: the checker selects typed operands, compare-and-jump, fixed field offsets, direct calls
+and in-place updates; no run-time profiling, no self-modifying bytecode.}
+\todo{Why RC + COW matters: uniqueness is cheap to test, which enables in-place string append (\#148)
+and in-place local/field updates.}
+Contributions:
+\begin{itemize}
+  \item \todo{a catalogue of compile-time specialisations and the type facts each needs}
+  \item \todo{their interaction with reference counting and copy-on-write}
+  \item \todo{a paired, statistically rigorous evaluation, including the changes we rejected}
+\end{itemize}
