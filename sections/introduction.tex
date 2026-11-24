@@ -1,12 +1,111 @@
 \section{Introduction}\label{sec:intro}
-\todo{The problem: interpreters for typed languages often throw types away and pay for dynamic checks.}
-\todo{The thesis: the checker selects typed operands, compare-and-jump, fixed field offsets, direct calls
-and in-place updates; no run-time profiling, no self-modifying bytecode.}
-\todo{Why RC + COW matters: uniqueness is cheap to test, which enables in-place string append (\#148)
-and in-place local/field updates.}
-Contributions:
-\begin{itemize}
-  \item \todo{a catalogue of compile-time specialisations and the type facts each needs}
-  \item \todo{their interaction with reference counting and copy-on-write}
-  \item \todo{a paired, statistically rigorous evaluation, including the changes we rejected}
-\end{itemize}
+
+\IEEEPARstart{A}{} bytecode interpreter spends much of its time on work that is not the program's: decoding
+instructions, moving operands between the stack and local slots, checking the types of values, and
+updating reference counts. Implementations of dynamically typed languages have long recovered some of this
+cost by learning about the program while it runs. Smalltalk systems cached method lookups at call sites
+\cite{deutsch1984}, polymorphic inline caches generalised the idea \cite{holzle1991}, quickening rewrites
+generic instructions into specialised ones once operand types have been observed \cite{brunthaler2010},
+and CPython has adopted a specialising adaptive interpreter on the same principle \cite{pep659}. Beyond
+the interpreter, tracing and partial-evaluation JIT compilers specialise whole regions of code to the
+types seen at run time \cite{gal2009,bolz2009,wurthinger2012}, and recent work makes such compilers cheap
+enough to build from templates \cite{xu2021,pep744}.
+
+A statically typed language starts from a different position. Before the first instruction runs, its type
+checker has proven the type of every expression, and the compiler knows the whole program's class
+hierarchy. The information that run-time specialisation works to discover is already present at compile
+time. The question this paper asks is how much of the interpreter's overhead a compiler can remove using
+that information alone, with no profiling, no self-modifying bytecode and no JIT, and which overheads
+remain.
+
+We study this question in \plum, a statically typed, memory-safe language whose implementation is a
+compiler to bytecode and a stack-based virtual machine (VM) written in C \cite{plumlang}. Two properties
+of \plum shape the answer. First, its VM manages memory by reference counting with copy-on-write value
+semantics rather than with a tracing collector. Every copy of a heap value touches a count, which adds
+cost, but a count of one also proves that a value has a single owner, which permits in-place updates
+that are otherwise unsafe. Second, \plum's planned concurrency model runs isolates on several threads
+that share compiled code. Bytecode must therefore never change after compilation, which rules out
+quickening and inline caches and makes compile-time specialisation the only kind available.
+
+\subsection{Contributions}
+This paper makes the following contributions.
+\begin{enumerate}
+  \item A \emph{taxonomy} of compile-time specialisations for a statically typed bytecode VM, organised by
+    the fact that licenses each one: a local type fact, a whole-program fact, or an ownership fact
+    confirmed by a reference count at run time (\cref{sec:intro-taxonomy}).
+  \item The \emph{design and implementation} of seven specialisations in a production VM, each stated as
+    a rule from a typed program fragment to a shorter instruction sequence, together with the evidence
+    that it preserves results, error messages and stack traces exactly (\cref{sec:design}).
+  \item A \emph{cost model} that separates dispatch, operand traffic, reference-count updates and
+    useful work, and that predicts which specialisations pay (\cref{sec:model}).
+  \item An \emph{evaluation} on ten benchmarks that measures each specialisation cumulatively, with
+    retired-instruction counts, cycles, wall-clock time with confidence intervals and peak memory,
+    and compares the result with CPython and with Node.js with and without its JIT
+    (\cref{sec:eval}).
+  \item A \emph{negative result}: 8-byte NaN-boxed values, a standard technique in dynamic VMs, do not
+    speed up a VM whose instruction stream is already typed, although they reduce memory use by up to
+    40\% (\cref{sec:design-nanbox,sec:eval-nanbox}).
+\end{enumerate}
+
+\subsection{A taxonomy of specialisation}\label{sec:intro-taxonomy}
+Specialisation techniques differ in two respects: \emph{when} the specialised code is chosen, and
+\emph{which fact} justifies the choice. \Cref{fig:taxonomy} arranges the techniques discussed in this
+paper along these two axes, and \cref{tab:taxonomy} lists the classes of compile-time specialisation
+that we use. Run-time techniques (left) observe types and targets and must be able to undo a choice
+when the observation stops holding: a quickened instruction falls back to the generic one, and a JIT
+deoptimises. Compile-time techniques (right) rely on facts that cannot stop holding, so they need no
+fallback. The one exception is ownership. Whether a value has a single owner is not known statically
+in general, so the compiler chooses an instruction that \emph{tests} uniqueness with one comparison and
+takes the in-place path when it holds; the choice of instruction is static, and only its fast path is
+conditional.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3mm and 2mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=2pt, minimum height=5mm},
+  head/.style={box, fill=black!8, font=\scriptsize\bfseries},
+  ours/.style={box, fill=blue!10},
+  arr/.style={-{Stealth[length=1.6mm]}, thin}]
+\node[head] (root) {Specialisation of interpreted code};
+\node[head, below left=4mm and -6mm of root, text width=3.0cm] (rt) {Chosen at run time\\(observed facts)};
+\node[head, below right=4mm and -6mm of root, text width=3.0cm] (ct) {Chosen at compile time\\(proven facts)};
+\draw[arr] (root) -- (rt); \draw[arr] (root) -- (ct);
+\node[box, below=of rt, text width=3.0cm] (ic) {Inline caches \cite{deutsch1984,holzle1991}};
+\node[box, below=of ic, text width=3.0cm] (q) {Quickening, adaptive\\specialisation \cite{brunthaler2010,pep659}};
+\node[box, below=of q, text width=3.0cm] (jit) {Tracing and partial-\\evaluation JITs \cite{gal2009,bolz2009,wurthinger2012}};
+\node[box, below=of jit, text width=3.0cm] (cp) {Template and copy-and-\\patch JITs \cite{xu2021,pep744}};
+\node[ours, below=of ct, text width=3.0cm] (t1) {\textbf{T1} Local type facts:\\operand source, fusion};
+\node[ours, below=of t1, text width=3.0cm] (t2) {\textbf{T2} Whole-program facts:\\fields, direct calls};
+\node[ours, below=of t2, text width=3.0cm] (t3) {\textbf{T3} Ownership facts:\\in-place update (tested)};
+\node[ours, below=of t3, text width=3.0cm] (t4) {\textbf{T4} Representation:\\frames, value layout};
+\draw[arr] (rt) -- (ic); \draw[arr] (ct) -- (t1);
+\end{tikzpicture}
+\caption{Where compile-time specialisation sits. Run-time techniques (left) must be able to undo a choice;
+the classes studied here (right, shaded) rely on facts the compiler has proven, except T3, whose
+instruction tests a uniqueness fact with one comparison.}
+\label{fig:taxonomy}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Classes of compile-time specialisation in \plum}
+\label{tab:taxonomy}
+\scriptsize
+\begin{tabular}{@{}l p{2.3cm} p{2.0cm} l@{}}
+\toprule
+Class & Licensing fact & Removes & Section \\
+\midrule
+T1 & operand types proven by the checker & stack traffic, boolean values, tag checks & \ref{sec:design-operands}--\ref{sec:design-inplace} \\
+T2 & no override exists anywhere in the program; fixed field order & method lookup, receiver count updates & \ref{sec:design-fields}--\ref{sec:design-calls} \\
+T3 & reference count is 1 and object not frozen (tested) & copies on update & \ref{sec:design-append} \\
+T4 & callee and arity known; value types known & frame setup, return work, tag words & \ref{sec:design-frames}, \ref{sec:design-nanbox} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Organisation}
+\Cref{sec:related} surveys run-time and compile-time specialisation, interpreter design and
+reference counting. \Cref{sec:background} describes \plum and its VM and introduces the cost model.
+\Cref{sec:design} presents the specialisations class by class. \Cref{sec:eval} evaluates them, and
+\cref{sec:conclusion} concludes and outlines future work.

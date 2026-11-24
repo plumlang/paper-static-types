@@ -1,12 +1,202 @@
-% Entries are minimal; check every field against the publisher's page before submission.
-@inproceedings{brunthaler2010, author={Stefan Brunthaler}, title={Inline Caching Meets Quickening}, booktitle={ECOOP}, year={2010}}
-@misc{pep659, author={Mark Shannon}, title={{PEP} 659 -- Specializing Adaptive Interpreter}, year={2021}, howpublished={\url{https://peps.python.org/pep-0659/}}}
-@article{ertl2003, author={M. Anton Ertl and David Gregg}, title={The Structure and Performance of Efficient Interpreters}, journal={Journal of Instruction-Level Parallelism}, year={2003}}
-@article{shi2008, author={Yunhe Shi and Kevin Casey and M. Anton Ertl and David Gregg}, title={Virtual Machine Showdown: Stack versus Registers}, journal={ACM TACO}, year={2008}}
-@article{lua5, author={Roberto Ierusalimschy and Luiz Henrique de Figueiredo and Waldemar Celes}, title={The Implementation of {Lua} 5.0}, journal={Journal of Universal Computer Science}, year={2005}}
-@inproceedings{ullrich2019, author={Sebastian Ullrich and Leonardo de Moura}, title={Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming}, booktitle={IFL}, year={2019}}
-@inproceedings{reinking2021, author={Alex Reinking and Ningning Xie and Leonardo de Moura and Daan Leijen}, title={Perceus: Garbage Free Reference Counting with Reuse}, booktitle={PLDI}, year={2021}}
-@inproceedings{georges2007, author={Andy Georges and Dries Buytaert and Lieven Eeckhout}, title={Statistically Rigorous {Java} Performance Evaluation}, booktitle={OOPSLA}, year={2007}}
-@inproceedings{kalibera2013, author={Tomas Kalibera and Richard Jones}, title={Rigorous Benchmarking in Reasonable Time}, booktitle={ISMM}, year={2013}}
-@article{barrett2017, author={Edd Barrett and Carl Friedrich Bolz-Tereick and Rebecca Killick and Sarah Mount and Laurence Tratt}, title={Virtual Machine Warmup Blows Hot and Cold}, journal={PACMPL (OOPSLA)}, year={2017}}
-@inproceedings{mytkowicz2009, author={Todd Mytkowicz and Amer Diwan and Matthias Hauswirth and Peter F. Sweeney}, title={Producing Wrong Data Without Doing Anything Obviously Wrong!}, booktitle={ASPLOS}, year={2009}}
+% IEEEtran.bst numbers references in order of first citation.
+% Check every field against the publisher's page before submission.
+
+@inproceedings{deutsch1984,
+  author    = {L. Peter Deutsch and Allan M. Schiffman},
+  title     = {Efficient Implementation of the {Smalltalk-80} System},
+  booktitle = {Proc. 11th ACM Symposium on Principles of Programming Languages (POPL)},
+  year      = {1984}}
+
+@inproceedings{holzle1991,
+  author    = {Urs H{\"o}lzle and Craig Chambers and David Ungar},
+  title     = {Optimizing Dynamically-Typed Object-Oriented Languages with Polymorphic Inline Caches},
+  booktitle = {Proc. European Conference on Object-Oriented Programming (ECOOP)},
+  year      = {1991}}
+
+@inproceedings{brunthaler2010,
+  author    = {Stefan Brunthaler},
+  title     = {Inline Caching Meets Quickening},
+  booktitle = {Proc. European Conference on Object-Oriented Programming (ECOOP)},
+  year      = {2010}}
+
+@misc{pep659,
+  author       = {Mark Shannon},
+  title        = {{PEP} 659 -- Specializing Adaptive Interpreter},
+  howpublished = {Python Enhancement Proposal, \url{https://peps.python.org/pep-0659/}},
+  year         = {2021}}
+
+@inproceedings{gal2009,
+  author    = {Andreas Gal and others},
+  title     = {Trace-Based Just-in-Time Type Specialization for Dynamic Languages},
+  booktitle = {Proc. ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI)},
+  year      = {2009}}
+
+@inproceedings{bolz2009,
+  author    = {Carl Friedrich Bolz and Antonio Cuni and Maciej Fija{\l}kowski and Armin Rigo},
+  title     = {Tracing the Meta-Level: {PyPy}'s Tracing {JIT} Compiler},
+  booktitle = {Proc. Workshop on the Implementation, Compilation, Optimization of Object-Oriented Languages and Programming Systems (ICOOOLPS)},
+  year      = {2009}}
+
+@inproceedings{wurthinger2012,
+  author    = {Thomas W{\"u}rthinger and Andreas W{\"o}{\ss} and Lukas Stadler and Gilles Duboscq and Doug Simon and Christian Wimmer},
+  title     = {Self-Optimizing {AST} Interpreters},
+  booktitle = {Proc. Dynamic Languages Symposium (DLS)},
+  year      = {2012}}
+
+@article{xu2021,
+  author  = {Haoran Xu and Fredrik Kjolstad},
+  title   = {Copy-and-Patch Compilation: A Fast Compilation Algorithm for High-Level Languages and Bytecode},
+  journal = {Proc. ACM on Programming Languages},
+  volume  = {5},
+  number  = {OOPSLA},
+  year    = {2021}}
+
+@misc{pep744,
+  author       = {Brandt Bucher},
+  title        = {{PEP} 744 -- {JIT} Compilation},
+  howpublished = {Python Enhancement Proposal, \url{https://peps.python.org/pep-0744/}},
+  year         = {2024}}
+
+@article{lu2023,
+  author  = {Kuang-Chen Lu and Ben Greenman and Carl Meyer and Dino Viehland and Aniket Panse and Shriram Krishnamurthi},
+  title   = {Gradual Soundness: Lessons from {Static Python}},
+  journal = {The Art, Science, and Engineering of Programming},
+  volume  = {7},
+  number  = {1},
+  year    = {2023}}
+
+@article{gualandi2020,
+  author  = {Hugo Musso Gualandi and Roberto Ierusalimschy},
+  title   = {Pallene: A Companion Language for {Lua}},
+  journal = {Science of Computer Programming},
+  volume  = {189},
+  year    = {2020}}
+
+@article{collins1960,
+  author  = {George E. Collins},
+  title   = {A Method for Overlapping and Erasure of Lists},
+  journal = {Communications of the ACM},
+  volume  = {3},
+  number  = {12},
+  year    = {1960}}
+
+@inproceedings{ullrich2019,
+  author    = {Sebastian Ullrich and Leonardo de Moura},
+  title     = {Counting Immutable Beans: Reference Counting Optimized for Purely Functional Programming},
+  booktitle = {Proc. 31st Symposium on Implementation and Application of Functional Languages (IFL)},
+  year      = {2019}}
+
+@inproceedings{reinking2021,
+  author    = {Alex Reinking and Ningning Xie and Leonardo de Moura and Daan Leijen},
+  title     = {Perceus: Garbage Free Reference Counting with Reuse},
+  booktitle = {Proc. ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI)},
+  year      = {2021}}
+
+@article{lorenzen2022,
+  author  = {Anton Lorenzen and Daan Leijen},
+  title   = {Reference Counting with Frame Limited Reuse},
+  journal = {Proc. ACM on Programming Languages},
+  volume  = {6},
+  number  = {ICFP},
+  year    = {2022}}
+
+@article{lorenzen2023,
+  author  = {Anton Lorenzen and Daan Leijen and Wouter Swierstra},
+  title   = {{FP}$^2$: Fully in-Place Functional Programming},
+  journal = {Proc. ACM on Programming Languages},
+  volume  = {7},
+  number  = {ICFP},
+  year    = {2023}}
+
+@misc{pep683,
+  author       = {Eric Snow and Eddie Elizondo},
+  title        = {{PEP} 683 -- Immortal Objects, Using a Fixed Refcount},
+  howpublished = {Python Enhancement Proposal, \url{https://peps.python.org/pep-0683/}},
+  year         = {2022}}
+
+@article{ertl2003,
+  author  = {M. Anton Ertl and David Gregg},
+  title   = {The Structure and Performance of Efficient Interpreters},
+  journal = {Journal of Instruction-Level Parallelism},
+  volume  = {5},
+  year    = {2003}}
+
+@article{shi2008,
+  author  = {Yunhe Shi and Kevin Casey and M. Anton Ertl and David Gregg},
+  title   = {Virtual Machine Showdown: Stack versus Registers},
+  journal = {ACM Transactions on Architecture and Code Optimization},
+  volume  = {4},
+  number  = {4},
+  year    = {2008}}
+
+@article{lua5,
+  author  = {Roberto Ierusalimschy and Luiz Henrique de Figueiredo and Waldemar Celes},
+  title   = {The Implementation of {Lua} 5.0},
+  journal = {Journal of Universal Computer Science},
+  volume  = {11},
+  number  = {7},
+  year    = {2005}}
+
+@inproceedings{rohou2015,
+  author    = {Erven Rohou and Bharath Narasimha Swamy and Andr{\'e} Seznec},
+  title     = {Branch Prediction and the Performance of Interpreters -- Don't Trust Folklore},
+  booktitle = {Proc. IEEE/ACM International Symposium on Code Generation and Optimization (CGO)},
+  year      = {2015}}
+
+@techreport{gudeman1993,
+  author      = {David Gudeman},
+  title       = {Representing Type Information in Dynamically Typed Languages},
+  institution = {Department of Computer Science, University of Arizona},
+  number      = {TR 93-27},
+  year        = {1993}}
+
+@inproceedings{haas2017,
+  author    = {Andreas Haas and others},
+  title     = {Bringing the Web up to Speed with {WebAssembly}},
+  booktitle = {Proc. ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI)},
+  year      = {2017}}
+
+@inproceedings{georges2007,
+  author    = {Andy Georges and Dries Buytaert and Lieven Eeckhout},
+  title     = {Statistically Rigorous {Java} Performance Evaluation},
+  booktitle = {Proc. ACM SIGPLAN Conference on Object-Oriented Programming, Systems, Languages, and Applications (OOPSLA)},
+  year      = {2007}}
+
+@inproceedings{kalibera2013,
+  author    = {Tomas Kalibera and Richard Jones},
+  title     = {Rigorous Benchmarking in Reasonable Time},
+  booktitle = {Proc. ACM SIGPLAN International Symposium on Memory Management (ISMM)},
+  year      = {2013}}
+
+@article{barrett2017,
+  author  = {Edd Barrett and Carl Friedrich Bolz-Tereick and Rebecca Killick and Sarah Mount and Laurence Tratt},
+  title   = {Virtual Machine Warmup Blows Hot and Cold},
+  journal = {Proc. ACM on Programming Languages},
+  volume  = {1},
+  number  = {OOPSLA},
+  year    = {2017}}
+
+@inproceedings{mytkowicz2009,
+  author    = {Todd Mytkowicz and Amer Diwan and Matthias Hauswirth and Peter F. Sweeney},
+  title     = {Producing Wrong Data Without Doing Anything Obviously Wrong!},
+  booktitle = {Proc. International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  year      = {2009}}
+
+@inproceedings{curtsinger2013,
+  author    = {Charlie Curtsinger and Emery D. Berger},
+  title     = {{STABILIZER}: Statistically Sound Performance Evaluation},
+  booktitle = {Proc. International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  year      = {2013}}
+
+@misc{pep703,
+  author       = {Sam Gross},
+  title        = {{PEP} 703 -- Making the Global Interpreter Lock Optional in {CPython}},
+  howpublished = {Python Enhancement Proposal, \url{https://peps.python.org/pep-0703/}},
+  year         = {2023}}
+
+@misc{plumlang,
+  author       = {Ayushman Bhattacharya and Anwesha Chakraborty and {Plumlang contributors}},
+  title        = {Plumlang: Compiler, Virtual Machine, Benchmarks and Specification},
+  howpublished = {\url{https://github.com/plumlang/plumlang}},
+  note         = {Apache-2.0. Accessed 2026-11-24},
+  year         = {2026}}

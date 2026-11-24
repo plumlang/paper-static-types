@@ -1,0 +1,20 @@
+\begin{tabular}{@{}l r rrrrr c@{}}
+\toprule
+& base & \multicolumn{5}{c}{speedup over base (cumulative)} & 95\% CI \\
+\cmidrule(lr){3-7}
+Benchmark & (s) & T1 & +T3 & +T2 & +T4 & final & (final) \\
+\midrule
+\texttt{cart} & 0.409 & 1.28 & 1.26 & 2.70 & 3.29 & 3.30 & [3.09, 3.44] \\
+\texttt{collatz} & 1.327 & 2.26 & 2.24 & 2.28 & 2.87 & 2.94 & [2.89, 3.46] \\
+\texttt{dispatch} & 0.316 & 1.13 & 1.11 & 3.42 & 3.55 & 3.50 & [3.42, 4.06] \\
+\texttt{fib} & 0.067 & 1.30 & 1.31 & 1.47 & 3.29 & 3.30 & [3.08, 3.45] \\
+\texttt{jsondoc} & 0.252 & 1.04 & 1.02 & 1.01 & 0.97 & 1.03 & [0.97, 1.06] \\
+\texttt{loop} & 0.281 & 1.40 & 1.38 & 1.36 & 1.38 & 1.39 & [1.34, 1.52] \\
+\texttt{mandelbrot} & 0.359 & 2.17 & 2.20 & 2.27 & 2.48 & 2.49 & [2.32, 2.59] \\
+\texttt{strings} & 0.154 & 1.04 & 1.07 & 1.06 & 1.04 & 1.02 & [0.83, 1.09] \\
+\texttt{textbuild} & 0.331 & 1.01 & 6.97 & 6.76 & 6.97 & 6.92 & [6.36, 7.07] \\
+\texttt{words} & 0.320 & 1.09 & 1.13 & 1.15 & 1.13 & 1.13 & [1.09, 1.19] \\
+\midrule
+geo.\ mean & & \textbf{1.31} & \textbf{1.60} & \textbf{1.95} & \textbf{2.23} & \textbf{2.24} & [2.18, 2.28] \\
+\bottomrule
+\end{tabular}

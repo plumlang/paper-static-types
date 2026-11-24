@@ -1,5 +1,82 @@
-\section{Related Work}\label{sec:related}
-\todo{Run-time specialisation: quickening and inline caches \cite{brunthaler2010,pep659}.}
-\todo{Interpreter design: threaded code, superinstructions, stack vs.\ register \cite{ertl2003,shi2008,lua5}.}
-\todo{Reference counting with reuse and uniqueness \cite{ullrich2019,reinking2021}.}
-\todo{Benchmarking methodology \cite{georges2007,kalibera2013,barrett2017,mytkowicz2009}.}
+\section{Related Work and Literature Survey}\label{sec:related}
+
+\Cref{tab:survey} summarises the work closest to ours along the dimensions that matter for this paper:
+when specialisation happens, what information drives it, how memory is managed, and whether the
+executable code changes while it runs. We discuss the four strands in turn.
+
+\subsection{Run-time specialisation}
+Inline caching began with the Smalltalk-80 implementation of Deutsch and Schiffman \cite{deutsch1984},
+which cached the target of a send at the call site, and polymorphic inline caches extended it to sites
+with several receiver classes \cite{holzle1991}. Brunthaler's quickening rewrites a generic instruction
+into a type-specialised one after observing its operands, and combines this with inline caching inside
+the interpreter \cite{brunthaler2010}. CPython~3.11 adopted the same design as the specialising adaptive
+interpreter \cite{pep659}: instructions specialise and despecialise in place, guarded by type and
+version checks. All of these write to the code they execute, and all must keep a generic path for when
+a guard fails.
+
+\subsection{Just-in-time compilation}
+Trace-based JITs record hot loops and compile them for the types observed \cite{gal2009}; PyPy applies
+tracing to the interpreter itself \cite{bolz2009}, and Truffle specialises self-optimising AST
+interpreters before compiling them by partial evaluation \cite{wurthinger2012}. Copy-and-patch
+compilation generates machine code by stitching precompiled templates \cite{xu2021} and underlies
+CPython's experimental JIT \cite{pep744}. JITs reach far higher peak performance than any interpreter,
+at the price of warm-up, memory and engineering effort, and their performance can be hard to measure
+reliably \cite{barrett2017}. Our work deliberately stays within the interpreter: we ask what static
+information buys before any of this machinery is added.
+
+\subsection{Static types for speed}
+Static Python, used in production at Instagram, gives sound meaning to Python type annotations and uses
+them to emit typed operations that its runtime executes without dynamic checks \cite{lu2023}. Pallene
+is a typed subset of Lua compiled ahead of time to C, intended as a fast companion to the dynamically
+typed language \cite{gualandi2020}. Both confirm that types pay off, but both target an existing dynamic
+runtime with a tracing collector, whereas \plum is statically typed throughout and its VM was designed
+for typed bytecode from the start. Closest in spirit is the classic comparison of stack and register
+VMs \cite{shi2008}, the design of Lua~5's register VM \cite{lua5} and the study of dispatch costs in
+efficient interpreters \cite{ertl2003,rohou2015}; we take these as the baseline knowledge on which
+typed specialisation builds.
+
+\subsection{Reference counting and in-place update}
+Reference counting goes back to Collins \cite{collins1960}. Lean~4 showed that counts can be optimised
+for purely functional programs by borrowing parameters and by reusing objects whose count is one
+\cite{ullrich2019}. Perceus makes counting precise and garbage-free and turns unique ownership into
+in-place reuse \cite{reinking2021}; frame-limited reuse refines when reuse is safe \cite{lorenzen2022},
+and fully in-place functional programming makes it a language guarantee \cite{lorenzen2023}. CPython has
+moved the other way at the edges, making some objects immortal so their counts need never change
+\cite{pep683}, and removing the global lock changes how counts are maintained across threads
+\cite{pep703}. These works compile to native code or optimise a functional core language; we apply the
+uniqueness test inside a bytecode VM for an imperative language with copy-on-write value semantics.
+
+\subsection{Value representation}
+Packing type tags into unused bits of a machine word is an old idea \cite{gudeman1993}, and NaN boxing,
+which stores non-float values in the payload of a quiet NaN, is common in dynamic-language VMs. Its
+benefit is usually argued from the tag checks and memory traffic it saves. We show in
+\cref{sec:design-nanbox} that when typed instructions have already removed the tag checks, the
+remaining benefit is memory, not speed.
+
+\begin{table*}[t]
+\centering
+\caption{Literature survey: specialisation in language implementations}
+\label{tab:survey}
+\scriptsize
+\begin{tabular}{@{}p{3.3cm} l p{3.4cm} l l p{4.4cm}@{}}
+\toprule
+Work & Decided & Information used & Memory & Code changes & Limitation relative to this work \\
+\midrule
+Smalltalk-80 inline caches \cite{deutsch1984} & run time & observed receiver class & tracing GC & yes & needs guards and a miss path \\
+Polymorphic inline caches \cite{holzle1991} & run time & observed receiver classes & tracing GC & yes & per-site mutable state \\
+Quickening \cite{brunthaler2010} & run time & observed operand types & RC (CPython) & yes & generic fallback in every instruction \\
+CPython adaptive interpreter \cite{pep659} & run time & observed types, versions & RC & yes & guards; despecialisation \\
+TraceMonkey \cite{gal2009} & run time (JIT) & recorded traces & tracing GC & native code & warm-up; side exits \\
+PyPy \cite{bolz2009} & run time (JIT) & traces of the interpreter & tracing GC & native code & warm-up; memory \\
+Truffle \cite{wurthinger2012} & run time (JIT) & AST node specialisation & tracing GC (JVM) & yes & warm-up; large runtime \\
+Copy-and-patch \cite{xu2021,pep744} & run time (JIT) & bytecode, templates & RC (CPython) & native code & machine-code generation \\
+Static Python \cite{lu2023} & compile time & sound annotations & RC (CPython) & no$^{\dagger}$ & gradual: checks at typed/untyped boundary \\
+Pallene \cite{gualandi2020} & compile time & static types & tracing GC (Lua) & no (AOT to C) & subset of a dynamic language \\
+Lean 4 RC \cite{ullrich2019} & compile time & borrowing, uniqueness & RC & no (AOT) & purely functional core \\
+Perceus, FBIP \cite{reinking2021,lorenzen2022,lorenzen2023} & compile time & ownership, reuse & RC & no (AOT) & functional; native code \\
+\midrule
+\textbf{This work (\plum)} & \textbf{compile time} & \textbf{static types, whole program, tested uniqueness} & \textbf{RC + COW} & \textbf{no} & interpreter only; no JIT \\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\scriptsize $^{\dagger}$Static Python runs inside a runtime (Cinder) whose other code may still be specialised at run time.
+\end{table*}

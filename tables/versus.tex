@@ -1,0 +1,20 @@
+\begin{tabular}{@{}l r rrr@{}}
+\toprule
+& \plum & \multicolumn{3}{c}{\plum speedup over} \\
+\cmidrule(l){3-5}
+Benchmark & (s) & CPython & Node (no JIT) & Node (JIT) \\
+\midrule
+\texttt{cart} & 0.124 & 4.38 & 2.75 & 0.37 \\
+\texttt{collatz} & 0.451 & 5.40 & 1.44 & 0.56 \\
+\texttt{dispatch} & 0.090 & 3.38 & 3.23 & 0.39 \\
+\texttt{fib} & 0.020 & 3.00 & 3.46 & 1.42 \\
+\texttt{jsondoc} & 0.246 & 1.04 & 0.64 & 0.62 \\
+\texttt{loop} & 0.202 & 3.92 & 1.54 & 0.27 \\
+\texttt{mandelbrot} & 0.144 & 6.72 & 2.12 & 0.28 \\
+\texttt{strings} & 0.150 & 1.14 & 0.64 & 0.36 \\
+\texttt{textbuild} & 0.048 & 6.66 & 1.59 & 1.35 \\
+\texttt{words} & 0.284 & 1.17 & 1.46 & 1.04 \\
+\midrule
+geo.\ mean & & \textbf{3.00} & \textbf{1.64} & \textbf{0.56} \\
+\bottomrule
+\end{tabular}

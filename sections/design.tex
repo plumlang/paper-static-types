@@ -1,131 +1,185 @@
-\section{Compile-Time Specialisation}\label{sec:design}
+\section{Method: Compile-Time Specialisation}\label{sec:design}
 
-Each specialisation below replaces a generic instruction sequence with a shorter one that the VM can
-run with fewer checks, fewer stack operations or fewer reference-count updates. For each one we give
-the type or ownership fact that licenses it, and what the VM no longer does. Three rules hold for all of
-them. First, the specialised form gives the same results and the same errors, at the same source line,
-as the generic sequence, so stack traces do not change. Second, the choice is made once, by the
-compiler; there is no fallback to a generic path at run time, because none is needed. Third, the
-bytecode is never rewritten (\cref{sec:background}).
+Each specialisation replaces a generic instruction sequence with a shorter one that the VM executes with
+fewer dispatches, fewer operand moves or fewer count updates, the first three terms of \cref{eq:cost}.
+\Cref{tab:catalogue} lists them with the fact that licenses each one, and \cref{fig:account} shows several
+acting together on one function. Three rules hold for all of them:
+\begin{enumerate}
+  \item \emph{Equivalence.} The specialised form produces the same results and raises the same errors,
+    at the same source line, as the generic sequence, so stack traces are unchanged.
+  \item \emph{No fallback.} The choice is made once, by the compiler, from a fact that cannot later
+    become false; nothing is guarded, rewritten or undone at run time.
+  \item \emph{Immutability.} Bytecode is never written after compilation (\cref{sec:background}).
+\end{enumerate}
 
-\subsection{Operands from the instruction}\label{sec:design-operands}
-In a stack machine, \texttt{i + 1} pushes \texttt{i}, pushes the constant and adds. When the checker has
-proven that both operands are \texttt{int} (or both \texttt{float}), and one is a literal or a local
-variable, the compiler names it in the instruction instead:
-\begin{itemize}
-  \item \texttt{\_K}: the right operand is a constant (\texttt{n \% 2} is \texttt{MOD\_INT\_K});
-  \item \texttt{\_L}: the right operand is a local (\texttt{x * y} is \texttt{MUL\_FLOAT\_L});
-  \item \texttt{\_LK}: a local and a constant, result pushed (\texttt{i + 1} is \texttt{ADD\_INT\_LK}).
-\end{itemize}
-Typing is what makes these forms small: an untyped VM would need one form per pair of operand
-representations, or a tag check on each. Division and remainder by a constant use the \texttt{\_K} form
-only when the constant is positive, so the specialised instruction contains no division-by-zero or
-overflow check at all. An integer literal in floating-point arithmetic is converted at compile time.
-\todo{Literals from $-32768$ to $32767$ are now held in the instruction itself (\#120).}
+\begin{table}[t]
+\centering
+\caption{Catalogue of specialisations (class from \cref{tab:taxonomy})}
+\label{tab:catalogue}
+\scriptsize
+\begin{tabular}{@{}l l p{2.5cm} l@{}}
+\toprule
+Specialisation & Class & Example & Replaces \\
+\midrule
+Operand from instruction & T1 & \texttt{i + 1} $\to$ \texttt{ADD\_INT\_LK} & 3 instr. \\
+Compare and jump & T1 & \texttt{while i < n} $\to$ \texttt{JUMP\_IF\_NOT\_LT\_INT} & 2 instr. \\
+In-place variable update & T1 & \texttt{n += 1} $\to$ \texttt{LOCAL\_ADD\_INT\_K} & 4 instr. \\
+In-place string append & T3 & \texttt{s += t} $\to$ \texttt{APPEND\_LOCAL} & copy of \texttt{s} \\
+Field of a local & T2 & \texttt{self.x} $\to$ \texttt{GET\_FIELD\_L} & 2 instr., 2 RC \\
+Field update & T2 & \texttt{self.c += 1} $\to$ \texttt{FIELD\_ADD\_INT\_K} & 5 instr. \\
+Direct method call & T2 & \texttt{a.m()} $\to$ \texttt{CALL\_METHOD} & table lookup \\
+Known-callee call & T4 & \texttt{f(x)} $\to$ \texttt{CALL\_GLOBAL} & 1 instr., checks \\
+Self tail call & T4 & \texttt{return f(..)} $\to$ \texttt{TAIL\_SELF} & a frame \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsection{Compare and jump}
-A condition such as \texttt{while i < n} compiles to one \texttt{JUMP\_IF\_NOT\_LT\_INT} instead of a
-comparison that pushes a boolean and a jump that pops it. A condition \texttt{a and b} compiles to one
-jump per operand, with no boolean materialised. \todo{Forms with a local and a constant, from \#120.}
+\subsection{T1: operands from the instruction}\label{sec:design-operands}
+In a stack machine, \texttt{i + 1} pushes \texttt{i}, pushes the constant, and adds. When the checker has
+proven both operands \texttt{int} (or both \texttt{float}) and one of them is a literal or a local, the
+compiler names it in the instruction. Three forms exist: \texttt{\_K}, where the right operand is a
+constant (\texttt{n \% 2} is \texttt{MOD\_INT\_K}); \texttt{\_L}, where it is a local (\texttt{x * y} is
+\texttt{MUL\_FLOAT\_L}); and \texttt{\_LK}, a local and a constant with the result pushed (\texttt{i + 1}
+is \texttt{ADD\_INT\_LK}). Types keep the family small. A dynamically typed VM would need either a form
+for every pair of operand representations or a tag test in each; here one form per operation and type
+suffices. Division and remainder by a constant use the \texttt{\_K} form only when the constant is
+positive, so these instructions contain no division-by-zero or overflow check. An integer literal in
+floating-point arithmetic is converted at compile time, and literals from $-2^{15}$ to $2^{15}-1$ are held
+in the instruction itself rather than in the constant pool.
 
-\subsection{In-place updates of variables}
-\texttt{n += 1} on an \texttt{int} local compiles to \texttt{LOCAL\_ADD\_INT\_K}, which changes the slot
-directly instead of reading it, pushing, adding and storing. The same forms exist for module-level
-variables. A variable captured by a closure lives in a heap cell instead of a slot, so it keeps the
-generic instructions; the compiler knows which variables are captured before it emits code.
+\subsection{T1: compare and jump}\label{sec:design-compare}
+A condition such as \texttt{while i < n} compiles to a single \texttt{JUMP\_IF\_NOT\_LT\_INT} instead of
+a comparison that pushes a boolean followed by a jump that pops it. Combined forms compare a local with a
+literal (\texttt{JUMP\_IF\_NOT\_EQ\_INT\_K} in \cref{fig:account}). A condition \texttt{a and b} compiles
+to one jump per operand and never materialises a boolean.
 
-\subsection{Uniqueness-driven string building}\label{sec:design-append}
-Strings are immutable values, so a loop that does \texttt{s += line} would copy \texttt{s} every time,
-which is quadratic. The compiler emits \texttt{APPEND\_LOCAL} (or \texttt{APPEND\_GLOBAL}) for
-\texttt{s += text} and \texttt{s = s + text} on a \texttt{str} variable. At run time the instruction
-grows the string's buffer in place, by half again when full, if the string is unique and not frozen
-(\cref{sec:background}); otherwise it makes a new string, so any other holder of the old one never sees
-a change. Static types decide that the variable is a string; the reference count decides, at run time,
-whether copy-on-write must copy. For a module-level variable the compiler also checks that computing
-\texttt{text} makes no call, since a call could read or change the variable before the append.
-\todo{Numbers: 200{,}000 appends went from 57.4\,s to 0.46\,s in a development measurement; re-measure
-per METHODOLOGY.md.}
+\subsection{T1: in-place variable updates}\label{sec:design-inplace}
+\texttt{n += 1} on an \texttt{int} local compiles to \texttt{LOCAL\_ADD\_INT\_K}, which updates the slot
+directly instead of loading it, pushing the constant, adding and storing, and similar forms exist for
+module-level variables. A variable captured by a closure lives in a heap cell rather than a slot and keeps
+the generic sequence; the compiler knows which variables are captured before it emits code.
 
-\subsection{Fixed-offset fields}\label{sec:design-fields}
-A tree object stores its fields in one array, the parent tree's fields first. A field's position is
-therefore the same in a tree and in every tree that extends it, so \texttt{obj.x} is always an indexed
-load and never a lookup by name; 2.1.4 already relied on this. The specialisation is for the receiver:
-when the object is in a plain local slot (\texttt{self}, a parameter, or a variable no closure
-captures), \texttt{GET\_FIELD\_L} and \texttt{SET\_FIELD\_L} name the slot and the field. Nothing is
-pushed, so the object's reference count is not touched: the slot already holds a reference for the
-duration of the instruction. \texttt{+=} and \texttt{-=} on an \texttt{int} or \texttt{float} field
-become one instruction (\texttt{FIELD\_ADD\_INT\_K} and its siblings), replacing five
-(\cref{fig:account}). Optional chaining (\texttt{?.}) and weak fields keep the generic forms, because they
-must test the receiver.
+\subsection{T3: uniqueness-directed string building}\label{sec:design-append}
+Strings are immutable values, so \texttt{s += line} in a loop copies \texttt{s} each time, which is
+quadratic. The compiler emits \texttt{APPEND\_LOCAL} (or \texttt{APPEND\_GLOBAL}) for \texttt{s += t} and
+\texttt{s = s + t} on a \texttt{str} variable. At run time the instruction tests \cref{eq:unique}: if the
+string is unique it grows its buffer in place, by half again when full, so $n$ appends cost $O(n)$
+amortised; otherwise it builds a new string, so no other holder sees a change. The static type selects
+the instruction; the count decides, per execution, whether copy-on-write must copy. For a module-level
+variable the compiler also requires that computing \texttt{t} makes no call, since a call could read or
+change the variable before the append.
 
-\subsection{Direct method calls}\label{sec:design-calls}
-Each method name has a number, and each tree a table from method numbers to functions: its own methods,
-then inherited ones, then its traits' defaults. A virtual call, \texttt{INVOKE}, indexes the table of the
-receiver's tree, so even dynamic dispatch is one array index; no inline cache is needed. When the
-compiler can prove which function will run, it emits \texttt{CALL\_METHOD n}, which calls method
-function \texttt{n} with no table at all. The proof is a whole-program fact: the receiver's static type
-is a tree, and no tree anywhere in the program that extends it overrides the method. \texttt{super} and
-\texttt{init} calls are always direct. Two cases keep \texttt{INVOKE}: a receiver typed as a trait, and
-code entered at the REPL, where a later entry may add an overriding tree. A method's frame holds the
-receiver in slot 0 and the arguments after it, where the caller pushed them, so entering a method moves
-no values.
+\subsection{T2: fixed-offset fields}\label{sec:design-fields}
+An object stores its fields in one array, the parent tree's fields first, so a field has the same
+position in a tree and in every tree that extends it, and \texttt{obj.x} is an indexed load. The
+specialisation concerns the receiver. When the object is in a plain local slot (\texttt{self}, a
+parameter, or a local that no closure captures), \texttt{GET\_FIELD\_L} and \texttt{SET\_FIELD\_L} name
+the slot and the field. Nothing is pushed, so the object's count is not touched: the slot already holds
+a reference for the whole instruction. Compound assignment to an \texttt{int} or \texttt{float} field
+becomes one instruction such as \texttt{FIELD\_ADD\_INT\_L}, which replaces five (\cref{fig:account}).
+Optional chaining (\texttt{?.}) and weak fields keep the generic forms because they must test the
+receiver.
 
-\subsection{Cheaper calls}\label{sec:design-frames}
-A call in 2.1.4 pushed the function value, pushed the arguments, and entered a general routine that
-checked the step and recursion limits, found room on the stack, and built a frame holding a closure
-pointer. Profiling showed that the cost was the number of instructions per call, not stalls: branch
-mispredictions were about 0.1\%. \todo{Per-call instruction and cycle counts, re-measured per METHODOLOGY.md.}
-The compiler now removes work in five ways.
-\begin{itemize}
-  \item \textbf{Leaner frames.} A frame no longer stores a closure pointer: a closure's captured
-    variables are reached through the function value, which a closure call always leaves under slot 0.
-    The base is 32 bits, and one word records whether a function value sits under slot 0 together with a
-    tail-call count. Arguments stay where the caller pushed them and become slots $0..n$.
-  \item \textbf{Known callees.} A call to a function declared at module level compiles to
-    \texttt{CALL\_GLOBAL}, and a function calling itself to \texttt{CALL\_SELF}; neither pushes the
-    function value or tests it for being unset. The rare checks (step limit, recursion limit, a new stack
-    segment) share one branch. Methods (\cref{sec:design-calls}) use the same frame setup.
-  \item \textbf{One return path.} Every return instruction drops the frame's references inline while
-    the object has other holders, calling into the runtime only when an object may be freed. Methods
-    benefit most: their \texttt{self} almost always has another holder.
-  \item \textbf{Self tail calls.} \texttt{return f(\dots)} inside \texttt{f}, outside any \texttt{try},
-    becomes \texttt{TAIL\_SELF}, which reuses the frame, so such recursion never reaches the recursion
-    limit. It still counts as a step, and a stack trace reports the frame once with the number of
-    elided calls (\texttt{in countdown, line 5 (after 25 tail calls)}).
-  \item \textbf{Inlining.} A function whose body is one expression that cannot fail, such as
-    comparisons, boolean logic, floating-point arithmetic and bitwise integer operations, is compiled
-    in place of its calls, and the inlined code carries the call's line. Integer \texttt{+}, \texttt{-}
-    and \texttt{*} can overflow, so functions using them are never inlined: an error inside them must
-    show their frame. The language specification states that such calls are not frames or steps.
-\end{itemize}
-Static types make the first two safe without guards: the checker has proven the callee's arity and
-parameter types, and a module-level function cannot be reassigned. None of these changes keep state on
-the C stack between instructions, use thread-local storage or write to bytecode, so they remain
-compatible with isolates.
-\todo{Results (CI paired run, development only): fib $-57.6\%$, collatz $-23.6\%$, cart $-13.6\%$,
-mandelbrot $-7.7\%$, the rest within $\pm2.5\%$; re-measure.}
+\subsection{T2: direct method calls}\label{sec:design-calls}
+Each method name has a number, and each tree has a table from method numbers to functions: its own
+methods, then inherited ones, then its traits' defaults. A virtual call, \texttt{INVOKE}, indexes the
+table of the receiver's tree, so even dynamic dispatch costs one array index and no inline cache is
+needed. When the compiler can prove which function will run it emits \texttt{CALL\_METHOD}~$n$, which
+calls method function $n$ without consulting a table. The proof is a whole-program fact: the receiver's
+static type is a tree $C$, and
+\begin{equation}
+  \forall D \preceq C:\; \mathit{impl}_D(m) = \mathit{impl}_C(m),
+  \label{eq:direct}
+\end{equation}
+that is, no tree anywhere in the program that extends $C$ overrides $m$. \texttt{super} and
+\texttt{init} calls are always direct. A receiver typed by a trait keeps \texttt{INVOKE}, as does code
+entered at the REPL, where a later entry may add an overriding tree and so falsify \cref{eq:direct}.
 
-\subsection{Value representation: a negative result}\label{sec:design-nanbox}
-Halving values from 16 to 8 bytes with NaN boxing is the usual next step for a dynamic VM. We built it
-behind a build option, sharing one source with the 16-byte layout through accessor functions. A float
-is its own bits; \texttt{none}, booleans, 48-bit object pointers and integers from $-2^{49}$ to
-$2^{49}-1$ live in the negative quiet-NaN space; any other integer is boxed on the heap, so
-\texttt{int} keeps its 64-bit semantics and overflow errors. Hardware NaNs are canonicalised so that no
-payload can be read as a tag. Integer instructions take an inline fast path and leave boxing and
-overflow to out-of-line helpers, which keeps the run loop at 39\,KB instead of 50\,KB.
+\subsection{T4: cheaper calls}\label{sec:design-frames}
+Profiling the baseline on a recursive benchmark showed that the cost of a call was the number of
+instructions executed, not stalls: branch mispredictions were about 0.1\%. Four changes remove work.
+\emph{Leaner frames:} a frame no longer stores a closure pointer, since a closure's captured variables
+are reached through the function value that a closure call leaves under slot~0, and the frame base is
+32 bits. Arguments stay where the caller pushed them and become slots $0..n$, as the receiver does for
+methods. \emph{Known callees:} a call to a module-level function compiles to \texttt{CALL\_GLOBAL}, and
+a self-call to \texttt{CALL\_SELF}; neither pushes the function or tests that it is set, which is safe
+because such functions cannot be reassigned. The rare checks (step limit, recursion limit, a new stack
+segment) share one branch. \emph{One return path:} a return drops the frame's references inline while
+other holders remain, calling into the runtime only when an object may be freed. \emph{Self tail
+calls:} \texttt{return f(..)} inside \texttt{f}, outside any \texttt{try}, reuses the frame; it still
+counts as a step, and a stack trace reports the frame once with the number of elided calls. Finally, a
+function whose body is one expression that cannot fail is compiled in place of its calls. Integer
+\texttt{+}, \texttt{-} and \texttt{*} can overflow, so functions using them are never inlined, because
+an error inside them must show their frame.
 
-It did not pay. The checker already removes every tag test from the instruction stream, so the type
-word that NaN boxing saves was rarely read; what NaN boxing adds is range checks on every integer
-result. Integer-heavy benchmarks executed up to 24\% more instructions, and float-heavy ones 11\% fewer.
-The memory saving is real (40\% on a collection-heavy program, 9--17\% on three benchmarks), but run
-time moved by less than the variation caused by code placement alone (\cref{sec:eval}), so the 16-byte
-layout stays the default. \todo{Final numbers per METHODOLOGY.md; the hypothesis to state up front:
-static typing reduces the benefit of compact tagged values for speed, not for memory.}
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.27\textwidth}
+\textbf{\scriptsize (a) Source}
+\lstinputlisting[language=plum, basicstyle=\scriptsize\ttfamily, linerange={1-15}]{listings/account.plum}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.34\textwidth}
+\textbf{\scriptsize (b) Baseline 2.1.4}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-34}]{listings/account-2.1.4.dis}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.34\textwidth}
+\textbf{\scriptsize (c) With specialisation}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-37}]{listings/account-main.dis}
+\end{minipage}
+\caption{One function under the baseline (b) and with the specialisations of \cref{sec:design} (c), as
+printed by \texttt{plum dis}. Per loop iteration, the path that skips the call executes 7 instructions in
+(b) and 3 in (c); the path that calls executes 11 and 7. The method body becomes a single
+\texttt{FIELD\_ADD\_INT\_L} (\cref{sec:design-fields}) and the call a \texttt{CALL\_METHOD}
+(\cref{sec:design-calls}).}
+\label{fig:account}
+\end{figure*}
 
-\subsection{Fewer reference-count updates}
-\todo{\#122. Planned.}
+\subsection{T4: value representation, a negative result}\label{sec:design-nanbox}
+Halving values from 16 to 8 bytes by NaN boxing is the usual next step in a dynamic VM. We implemented it
+as a build option sharing one source with the 16-byte layout through accessor functions
+(\cref{fig:nanbox}). A float is stored as its own bits. \texttt{none}, booleans and 48-bit object
+pointers occupy tagged negative quiet NaNs, and an integer $i$ with $|i| < 2^{49}$ is stored inline as
+\begin{equation}
+  \mathit{bits}(i) \;=\; i + \mathtt{0xFFFE\,0000\,0000\,0000} \pmod{2^{64}},
+  \label{eq:nanbox}
+\end{equation}
+which places it in the range \texttt{0xFFFC}\dots\texttt{0xFFFF} of the top 16 bits. Any other integer is
+boxed on the heap, so \texttt{int} keeps its 64-bit semantics and its overflow errors. NaNs produced by
+the hardware or by parsing are canonicalised so that no payload can be read as a tag. Integer
+instructions take an inline fast path when operands and result are inline, and leave boxing and overflow
+to out-of-line helpers, which keeps the interpreter loop at 39\,KB instead of 50\,KB. \Cref{eq:delta}
+explains the outcome measured in \cref{sec:eval-nanbox}: the typed instruction stream had already removed
+the tag tests that NaN boxing makes cheaper, while every integer result now needs a range test, so the
+saving in $c_m$ is offset by new work and by $\delta_s$.
 
-\subsection{What we did not specialise}
-\todo{From bench/README.md ``What was tried'': threaded dispatch (fib +3.5\% but collatz $-20$\%), a
-256-case switch, per-call-site caches (unneeded given the method tables), and changes that helped one
-compiler version and hurt another (GCC 15 vs.\ 13).}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, x=0.11cm, y=0.5cm]
+\node[anchor=east] at (-1,0) {float};
+\draw[fill=black!5] (0,0-0.4) rectangle (16,0+0.4) node[midway] {any};
+\draw[fill=black!5] (16,0-0.4) rectangle (64,0+0.4) node[midway] {IEEE-754 bits (NaNs canonical)};
+\node[anchor=east] at (-1,-1) {none, bool};
+\draw[fill=green!12] (0,-1-0.4) rectangle (16,-1+0.4) node[midway] {\texttt{FFF9}};
+\draw[fill=green!12] (16,-1-0.4) rectangle (64,-1+0.4) node[midway] {small constants};
+\node[anchor=east] at (-1,-2) {object};
+\draw[fill=orange!15] (0,-2-0.4) rectangle (16,-2+0.4) node[midway] {\texttt{FFFA}};
+\draw[fill=orange!15] (16,-2-0.4) rectangle (64,-2+0.4) node[midway] {48-bit pointer};
+\node[anchor=east] at (-1,-3) {int};
+\draw[fill=blue!12] (0,-3-0.4) rectangle (16,-3+0.4) node[midway] {\texttt{FFFC--FFFF}};
+\draw[fill=blue!12] (16,-3-0.4) rectangle (64,-3+0.4) node[midway] {$i + \mathtt{FFFE}\cdot 2^{48}$, $|i|<2^{49}$};
+\node at (8,0.8) {bits 63--48}; \node at (40,0.8) {bits 47--0};
+\end{tikzpicture}
+\caption{The 8-byte NaN-boxed layout (\cref{eq:nanbox}). Integers outside $\pm 2^{49}$ are boxed as heap
+objects.}
+\label{fig:nanbox}
+\end{figure}
+
+\subsection{Preserving behaviour}\label{sec:design-correct}
+Equivalence (rule 1) is enforced by tests rather than assumed. Every specialisation ships with golden
+tests whose expected output, including error messages, line numbers and stack traces, was produced by
+the unspecialised compiler and is compared byte for byte; for the call changes, every trace not meant to
+change was compared against the previous binary. A test checks that every instruction the compiler can
+emit has a case in the VM and is documented. The NaN-boxed layout runs the full test suite, a dedicated
+test of every integer instruction across the $\pm 2^{49}$ boundary, and sanitizer builds in continuous
+integration. In the evaluation (\cref{sec:eval}), every configuration must print exactly the output of
+the baseline on every benchmark before it is timed.

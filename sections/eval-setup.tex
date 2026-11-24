@@ -1,0 +1,73 @@
+\section{Evaluation}\label{sec:eval}
+
+We evaluate the specialisations against five research questions.
+\begin{description}
+  \item[RQ1] How much does each class of specialisation contribute, and how do the contributions add up?
+  \item[RQ2] Do the gains come from the terms of \cref{eq:cost} that the model predicts?
+  \item[RQ3] Where does the specialised interpreter stand against other implementations of dynamic and
+    typed languages?
+  \item[RQ4] Does NaN boxing still pay once the instruction stream is typed?
+  \item[RQ5] How reliable are the measurements?
+\end{description}
+
+\subsection{Experimental setup}\label{sec:eval-setup}
+\Cref{tab:env} lists the environment. We built one binary per stage of the work, each from the commit
+that completed that stage, all with the same compiler and the same default flags (\texttt{-O2}, no
+link-time or profile-guided optimisation), so that the binaries differ only in the specialisations they
+contain. Stage \emph{T1} is release 2.2.0, which introduced operand forms, compare-and-jump and in-place
+variable updates; \emph{+T3} adds in-place string append; \emph{+T2} adds fixed-offset field access and
+direct method calls; \emph{+T4} adds the call changes; and \emph{final} is the current VM with 16-byte
+values. A seventh binary is the same commit built with NaN-boxed values.
+
+The ten benchmarks of the \plum repository \cite{plumlang} cover arithmetic loops (\texttt{loop},
+\texttt{collatz}, \texttt{mandelbrot}), calls (\texttt{fib}), objects and methods (\texttt{cart},
+\texttt{dispatch}), text (\texttt{strings}, \texttt{textbuild}, \texttt{words}) and a JSON workload
+(\texttt{jsondoc}). Each has a Python and a JavaScript twin implementing the same algorithm. Before any
+timing, every configuration and twin ran every benchmark once, and its output had to equal the
+baseline's byte for byte; all 100 combinations passed.
+
+\begin{table}[t]
+\centering
+\caption{Experimental environment}
+\label{tab:env}
+\scriptsize
+\begin{tabular}{@{}l p{5.2cm}@{}}
+\toprule
+CPU & Intel Core i5-13450HX (6 P-cores, 4 E-cores); runs pinned to one P-core \\
+OS & Linux 7.0, x86-64 \\
+Compiler & GCC 15.2, \texttt{-O2 -DNDEBUG} for every \plum binary \\
+\plum & 2.1.4 (base) to current (final); 16-byte and 8-byte values \\
+Others & CPython 3.14.4; Node.js 24.21 with and without \texttt{--jitless} \\
+Runs & \nrounds{} timed runs per benchmark and configuration, interleaved in random order;
+\ncountRounds{} runs under \texttt{perf stat} for instructions and cycles \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statistical method}\label{sec:eval-method}
+Following Georges et al.\ \cite{georges2007} and Kalibera and Jones \cite{kalibera2013}, we treat every
+process invocation as one sample and report medians, not best-of-$n$. In each round, the
+configurations run in a fresh random order for every benchmark, so slow drift of the machine spreads
+across all of them. The speedup of configuration $c$ over the baseline on benchmark $b$ is the ratio of
+medians
+\begin{equation}
+  S_b(c) \;=\; \frac{\operatorname{med}\, T_b(\mathrm{base})}{\operatorname{med}\, T_b(c)},
+  \label{eq:speedup}
+\end{equation}
+and the overall speedup is the geometric mean over the set $\mathcal{B}$ of benchmarks,
+\begin{equation}
+  \bar{S}(c) \;=\; \Big(\prod_{b\in\mathcal{B}} S_b(c)\Big)^{1/|\mathcal{B}|}.
+  \label{eq:geomean}
+\end{equation}
+Confidence intervals are 95\% percentile bootstrap intervals: we resample each configuration's runs with
+replacement 2{,}000 times, recompute \cref{eq:speedup} (and \cref{eq:geomean} from the same resamples),
+and take the 2.5th and 97.5th percentiles. Hardware counters give the retired instructions $I$ and
+cycles $C$ of each run, from which
+\begin{equation}
+  \mathrm{IPC} \;=\; I / C .
+  \label{eq:ipc}
+\end{equation}
+Instruction counts are almost independent of machine noise, so they measure the first three terms of
+\cref{eq:cost} directly, while cycles and time also include the indirect cost $\delta_s$ of
+\cref{eq:delta}. \plum has no JIT and therefore no warm-up \cite{barrett2017}; each sample is a complete
+run, including start-up and compilation.
