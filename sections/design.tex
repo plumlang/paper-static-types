@@ -1,12 +1,90 @@
 \section{Compile-Time Specialisation}\label{sec:design}
-\todo{For each: the generic instruction, the specialised form, the type fact that licenses it,
-and what the VM no longer checks.}
-\subsection{Typed operands and constants}       % #118: _K, _L, _LK
-\subsection{Compare-and-jump}                     % #118
-\subsection{In-place local and global updates}    % #118
-\subsection{Fixed-offset fields}                  % #119: GET_FIELD_L, FIELD_ADD_INT_K, ...
-\subsection{Direct method calls}                  % #119: CALL_METHOD, whole-program override check, REPL fallback
-\subsection{Cheaper calls}                        % #120
-\subsection{Uniqueness-driven in-place append}    % #148: APPEND_LOCAL / APPEND_GLOBAL
-\subsection{Value representation}                 % #121 NaN boxing (pending)
-\subsection{Fewer reference-count updates}       % #122 (pending)
+
+Each specialisation below replaces a generic instruction sequence with a shorter one that the VM can
+run with fewer checks, fewer stack operations or fewer reference-count updates. For each one we give
+the type or ownership fact that licenses it, and what the VM no longer does. Three rules hold for all of
+them. First, the specialised form gives the same results and the same errors, at the same source line,
+as the generic sequence, so stack traces do not change. Second, the choice is made once, by the
+compiler; there is no fallback to a generic path at run time, because none is needed. Third, the
+bytecode is never rewritten (\cref{sec:background}).
+
+\subsection{Operands from the instruction}\label{sec:design-operands}
+In a stack machine, \texttt{i + 1} pushes \texttt{i}, pushes the constant and adds. When the checker has
+proven that both operands are \texttt{int} (or both \texttt{float}), and one is a literal or a local
+variable, the compiler names it in the instruction instead:
+\begin{itemize}
+  \item \texttt{\_K}: the right operand is a constant (\texttt{n \% 2} is \texttt{MOD\_INT\_K});
+  \item \texttt{\_L}: the right operand is a local (\texttt{x * y} is \texttt{MUL\_FLOAT\_L});
+  \item \texttt{\_LK}: a local and a constant, result pushed (\texttt{i + 1} is \texttt{ADD\_INT\_LK}).
+\end{itemize}
+Typing is what makes these forms small: an untyped VM would need one form per pair of operand
+representations, or a tag check on each. Division and remainder by a constant use the \texttt{\_K} form
+only when the constant is positive, so the specialised instruction contains no division-by-zero or
+overflow check at all. An integer literal in floating-point arithmetic is converted at compile time.
+\todo{Literals from $-32768$ to $32767$ are now held in the instruction itself (\#120).}
+
+\subsection{Compare and jump}
+A condition such as \texttt{while i < n} compiles to one \texttt{JUMP\_IF\_NOT\_LT\_INT} instead of a
+comparison that pushes a boolean and a jump that pops it. A condition \texttt{a and b} compiles to one
+jump per operand, with no boolean materialised. \todo{Forms with a local and a constant, from \#120.}
+
+\subsection{In-place updates of variables}
+\texttt{n += 1} on an \texttt{int} local compiles to \texttt{LOCAL\_ADD\_INT\_K}, which changes the slot
+directly instead of reading it, pushing, adding and storing. The same forms exist for module-level
+variables. A variable captured by a closure lives in a heap cell instead of a slot, so it keeps the
+generic instructions; the compiler knows which variables are captured before it emits code.
+
+\subsection{Uniqueness-driven string building}\label{sec:design-append}
+Strings are immutable values, so a loop that does \texttt{s += line} would copy \texttt{s} every time,
+which is quadratic. The compiler emits \texttt{APPEND\_LOCAL} (or \texttt{APPEND\_GLOBAL}) for
+\texttt{s += text} and \texttt{s = s + text} on a \texttt{str} variable. At run time the instruction
+grows the string's buffer in place, by half again when full, if the string is unique and not frozen
+(\cref{sec:background}); otherwise it makes a new string, so any other holder of the old one never sees
+a change. Static types decide that the variable is a string; the reference count decides, at run time,
+whether copy-on-write must copy. For a module-level variable the compiler also checks that computing
+\texttt{text} makes no call, since a call could read or change the variable before the append.
+\todo{Numbers: 200{,}000 appends went from 57.4\,s to 0.46\,s in a development measurement; re-measure
+per METHODOLOGY.md.}
+
+\subsection{Fixed-offset fields}\label{sec:design-fields}
+A tree object stores its fields in one array, the parent tree's fields first. A field's position is
+therefore the same in a tree and in every tree that extends it, so \texttt{obj.x} is always an indexed
+load and never a lookup by name; 2.1.4 already relied on this. The specialisation is for the receiver:
+when the object is in a plain local slot (\texttt{self}, a parameter, or a variable no closure
+captures), \texttt{GET\_FIELD\_L} and \texttt{SET\_FIELD\_L} name the slot and the field. Nothing is
+pushed, so the object's reference count is not touched: the slot already holds a reference for the
+duration of the instruction. \texttt{+=} and \texttt{-=} on an \texttt{int} or \texttt{float} field
+become one instruction (\texttt{FIELD\_ADD\_INT\_K} and its siblings), replacing five
+(\cref{fig:account}). Optional chaining (\texttt{?.}) and weak fields keep the generic forms, because they
+must test the receiver.
+
+\subsection{Direct method calls}\label{sec:design-calls}
+Each method name has a number, and each tree a table from method numbers to functions: its own methods,
+then inherited ones, then its traits' defaults. A virtual call, \texttt{INVOKE}, indexes the table of the
+receiver's tree, so even dynamic dispatch is one array index; no inline cache is needed. When the
+compiler can prove which function will run, it emits \texttt{CALL\_METHOD n}, which calls method
+function \texttt{n} with no table at all. The proof is a whole-program fact: the receiver's static type
+is a tree, and no tree anywhere in the program that extends it overrides the method. \texttt{super} and
+\texttt{init} calls are always direct. Two cases keep \texttt{INVOKE}: a receiver typed as a trait, and
+code entered at the REPL, where a later entry may add an overriding tree. A method's frame holds the
+receiver in slot 0 and the arguments after it, where the caller pushed them, so entering a method moves
+no values.
+
+\subsection{Cheaper calls}\label{sec:design-frames}
+\todo{\#120, merging: leaner frames (no closure pointer; 32-bit base; one word for flags and a tail-call
+count); \texttt{CALL\_GLOBAL} and \texttt{CALL\_SELF} for calls to declared functions without pushing the
+function; one shared return path that drops references in place while other holders remain; self tail
+calls (\texttt{TAIL\_SELF}) outside \texttt{try}, with traces that report the elided frames; inlining of
+single-expression functions that cannot fail (int \texttt{+ - *} can overflow, so they are never
+inlined). Write up once \#183 is merged.}
+
+\subsection{Value representation}
+\todo{\#121: 8-byte NaN-boxed values, and how 64-bit ints fit. In progress.}
+
+\subsection{Fewer reference-count updates}
+\todo{\#122. Planned.}
+
+\subsection{What we did not specialise}
+\todo{From bench/README.md ``What was tried'': threaded dispatch (fib +3.5\% but collatz $-20$\%), a
+256-case switch, per-call-site caches (unneeded given the method tables), and changes that helped one
+compiler version and hurt another (GCC 15 vs.\ 13).}

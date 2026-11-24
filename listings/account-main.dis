@@ -1,0 +1,33 @@
+== <main> (0 parameters, 0 slots) ==
+0000    8  CONST 0  ; <branch total>
+0003    |  SET_GLOBAL 0
+0006   18  GET_GLOBAL 0
+0009    |  CONST 1  ; 10
+0012    |  CALL 1
+0015    |  CALL_BUILTIN drop 1
+0020    |  POP
+0021    |  RETURN_NONE
+
+== total (1 parameter, 4 slots) ==
+0000    9  CONST 0  ; 0
+0003    |  NEW_OBJECT 1 1
+0008    |  SET_LOCAL 1
+0011   10  CONST 0  ; 0
+0014    |  SET_LOCAL 2
+0017    |  GET_LOCAL 0
+0020    |  SET_LOCAL 3
+0023    |  FOR_RANGE 2 0 29  ; local 2 < local 3, else -> 0059
+0030   11  MOD_INT_LK 2 2  ; 3
+0035    |  JUMP_IF_NOT_EQ_INT_K 0 12  ; 0, else -> 0052
+0040   12  GET_LOCAL 1
+0043    |  GET_LOCAL 2
+0046    |  CALL_METHOD 0 1
+0051    |  POP
+0052   10  FOR_NEXT 2 0 29  ; -> 0030
+0059   15  GET_FIELD_L 1 0
+0064    |  RETURN
+0065    8  RETURN_NONE
+
+== Account.deposit (2 parameters, 2 slots) ==
+0000    4  FIELD_ADD_INT_L 0 0 1
+0007    3  RETURN_NONE

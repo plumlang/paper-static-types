@@ -1,5 +1,74 @@
 \section{\plum and Its Virtual Machine}\label{sec:background}
-\todo{Language in one column: trees, traits, kinds, isolates out of scope.}
-\todo{Pipeline: lexer, parser, checker, bytecode compiler, stack VM; one binary.}
-\todo{Values and memory: RC, COW, frozen objects (PLUM\_OBJ\_FROZEN), plum\_obj\_unique().}
-\todo{The 2.1.4 baseline instruction set.}
+
+\plum is a statically typed, memory-safe language implemented in C11. A single executable contains the
+whole toolchain: lexer, parser, type checker, bytecode compiler and virtual machine, together with a
+formatter, a test runner and a language server. This section describes the parts of the language and of
+the VM that the specialisations in \cref{sec:design} rely on.
+
+\subsection{The language}
+\plum has \texttt{int} (a 64-bit signed integer whose arithmetic raises an error on overflow),
+\texttt{float}, \texttt{bool}, \texttt{str} and \texttt{none}; optional types \texttt{T?}; lists, maps and
+sets; first-class functions and closures; \emph{trees}, which are classes with single inheritance;
+\emph{traits}, which are interfaces with default methods; and \emph{kinds}, which are tagged unions.
+Every expression's type is known after checking. The only implicit conversion is from \texttt{int} to
+\texttt{float}. \Cref{fig:account} shows a small program.
+\todo{Say what is out of scope: modules, tasks and channels, the standard library; isolates (planned)
+only as a constraint on the design (\cref{sec:design}).}
+
+\subsection{Values and memory}
+Numbers, booleans, \texttt{none}, strings, lists, maps, sets and kind values have value semantics:
+assigning or passing one behaves as if it were copied. Tree objects are references. Memory is reclaimed
+by reference counting, with no tracing collector, so an object is freed as soon as its last reference
+goes. Cycles between tree objects are broken with \texttt{weak} fields, and a leak checker reports the
+cycles that remain. Value semantics are implemented with copy-on-write: a copy shares the underlying
+data, and the first change through a reference whose count is above one copies it.
+
+A VM value is a 16-byte tagged union of a type tag and one of a \texttt{bool}, an \texttt{int64\_t}, a
+\texttt{double} or a pointer to a heap object. Every heap object begins with a 32-bit reference count,
+a type byte and a flags byte. One flag marks an object as \emph{frozen}: it is never changed in place,
+whatever its count says; the compiler freezes its constant strings. An object may be changed in place
+exactly when its holder is its only owner, which is a single comparison:
+\begin{lstlisting}[language=C]
+refcount == 1 && !(flags & FROZEN)
+\end{lstlisting}
+Several specialisations depend on this cheap uniqueness test (\cref{sec:design-append}).
+
+\subsection{Bytecode and the interpreter}
+Each function, and the top level of a module, compiles to a \emph{chunk}: a byte array in which each
+instruction is a one-byte opcode followed by 16-bit operands, a constant pool, and run-length-encoded
+line numbers for error messages and stack traces. The VM is a stack machine. A function's parameters
+and local variables occupy numbered slots in its frame; module-level variables and functions occupy
+numbered global slots. The interpreter is a single loop that dispatches on the opcode with a
+\texttt{switch}. Every value on the stack, in a slot or in a constant pool owns one reference to its
+object, so pushing, storing and popping an object value adjusts its count.
+
+Bytecode never changes after compilation. The VM has no quickening, no inline caches and no per-call-site
+state. This is a deliberate constraint: \plum's planned concurrency model runs isolates on several
+threads that share compiled code, so the bytecode must be immutable. Every specialisation in this paper
+is therefore chosen by the compiler, before the program runs.
+
+\subsection{The baseline}
+The baseline for this paper is release 2.1.4. It already used the checker's results for one thing: the
+\emph{operation} of each instruction is typed, so \texttt{a + b} compiles to \texttt{ADD\_INT},
+\texttt{ADD\_FLOAT} or a string concatenation, and the VM never inspects a value's tag to choose what
+to do. It did not use types to choose \emph{where operands come from}, how fields and methods are found,
+or whether a value may be updated in place. It had 114 instructions; current \plum has 183
+\todo{recount at submission}. \Cref{fig:account} shows the same function compiled by both.
+
+\begin{figure*}
+\begin{minipage}[t]{0.30\textwidth}
+\lstinputlisting[language=plum, basicstyle=\scriptsize\ttfamily, linerange={1-15}]{listings/account.plum}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\textwidth}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-34}]{listings/account-2.1.4.dis}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\textwidth}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-37}]{listings/account-main.dis}
+\end{minipage}
+\caption{A method call in a loop (left), compiled by \plum 2.1.4 (middle) and by current \plum
+(right), as printed by \texttt{plum dis}. The loop body runs 7 instructions when the condition is false
+and 11 when it is true under 2.1.4; it runs 3 and 7 now. The method body becomes one
+\texttt{FIELD\_ADD\_INT\_L}. \todo{2.1.4's \texttt{plum dis} does not print method bodies; reproduce
+them from the 2.1.4 compiler or describe them in the text.}}
+\label{fig:account}
+\end{figure*}

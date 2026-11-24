@@ -1,0 +1,18 @@
+tree Account {
+    balance: int
+    branch deposit(amount: int) {
+        self.balance += amount
+    }
+}
+
+branch total(n: int) -> int {
+    plant acc = Account(0)
+    for i in 0..n {
+        if i % 3 == 0 {
+            acc.deposit(i)
+        }
+    }
+    return acc.balance
+}
+
+drop(total(10))
