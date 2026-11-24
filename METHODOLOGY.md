@@ -16,6 +16,11 @@ Every number in the paper comes from the process below, and every raw sample goe
 - One binary per configuration, all from tagged commits: the 2.1.4 baseline, then each specialisation
   added one at a time (ablation), plus the release build (LTO + PGO). Same compiler and flags otherwise.
 - Record each binary's SHA-256 next to its results.
+- Code placement: #121 measured up to 15% cycle differences between builds of identical VM code whose
+  run loop started 32 bytes apart. Use the alignment fix from the #122 follow-up, and quantify the
+  remaining placement noise (e.g. builds that only shift the run loop) so effects smaller than it are
+  reported as such (cf. Mytkowicz et al., "Producing wrong data without doing anything obviously
+  wrong", ASPLOS 2009).
 
 ## Runs
 - Per benchmark and configuration: at least 30 process invocations, interleaved across configurations

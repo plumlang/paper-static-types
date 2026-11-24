@@ -105,8 +105,22 @@ compatible with isolates.
 \todo{Results (CI paired run, development only): fib $-57.6\%$, collatz $-23.6\%$, cart $-13.6\%$,
 mandelbrot $-7.7\%$, the rest within $\pm2.5\%$; re-measure.}
 
-\subsection{Value representation}
-\todo{\#121: 8-byte NaN-boxed values, and how 64-bit ints fit. In progress.}
+\subsection{Value representation: a negative result}\label{sec:design-nanbox}
+Halving values from 16 to 8 bytes with NaN boxing is the usual next step for a dynamic VM. We built it
+behind a build option, sharing one source with the 16-byte layout through accessor functions. A float
+is its own bits; \texttt{none}, booleans, 48-bit object pointers and integers from $-2^{49}$ to
+$2^{49}-1$ live in the negative quiet-NaN space; any other integer is boxed on the heap, so
+\texttt{int} keeps its 64-bit semantics and overflow errors. Hardware NaNs are canonicalised so that no
+payload can be read as a tag. Integer instructions take an inline fast path and leave boxing and
+overflow to out-of-line helpers, which keeps the run loop at 39\,KB instead of 50\,KB.
+
+It did not pay. The checker already removes every tag test from the instruction stream, so the type
+word that NaN boxing saves was rarely read; what NaN boxing adds is range checks on every integer
+result. Integer-heavy benchmarks executed up to 24\% more instructions, and float-heavy ones 11\% fewer.
+The memory saving is real (40\% on a collection-heavy program, 9--17\% on three benchmarks), but run
+time moved by less than the variation caused by code placement alone (\cref{sec:eval}), so the 16-byte
+layout stays the default. \todo{Final numbers per METHODOLOGY.md; the hypothesis to state up front:
+static typing reduces the benefit of compact tagged values for speed, not for memory.}
 
 \subsection{Fewer reference-count updates}
 \todo{\#122. Planned.}
