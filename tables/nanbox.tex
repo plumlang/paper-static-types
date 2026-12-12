@@ -1,20 +1,21 @@
-\begin{tabular}{@{}l r c r r r r@{}}
+\begin{tabular}{@{}l r c r r r@{}}
 \toprule
-& \multicolumn{2}{c}{time (\%)} & instr. & cycles & \multicolumn{2}{c}{peak memory} \\
-\cmidrule(lr){2-3}\cmidrule(l){6-7}
-Benchmark & $\Delta$ & 95\% CI & $\Delta$\% & $\Delta$\% & 16\,B (MB) & $\Delta$\% \\
+& \multicolumn{2}{c}{cycles (\%)} & instr. & \multicolumn{2}{c}{peak memory} \\
+\cmidrule(lr){2-3}\cmidrule(l){5-6}
+Benchmark & $\Delta$ & 95\% CI & $\Delta$\% & 16\,B (MB) & $\Delta$\% \\
 \midrule
-\texttt{cart} & +11.2 & [+3.7, +20.8] & +6.3 & +9.0 & 16.0 & +0.0 \\
-\texttt{collatz} & +13.9 & [+11.3, +16.2] & +21.7 & +11.2 & 16.0 & +0.0 \\
-\texttt{dispatch} & +0.9 & [-1.6, +11.5] & -1.2 & +1.3 & 16.0 & +0.0 \\
-\texttt{fib} & +15.6 & [+12.5, +27.0] & +7.1 & +16.1 & 16.0 & +0.0 \\
-\texttt{jsondoc} & -3.8 & [-9.0, +0.3] & +0.3 & -9.4 & 73.9 & -12.0 \\
-\texttt{loop} & +11.5 & [+9.2, +13.8] & +23.7 & +11.3 & 16.0 & +0.0 \\
-\texttt{mandelbrot} & +14.1 & [+8.2, +16.5] & -11.1 & +14.6 & 16.0 & +0.0 \\
-\texttt{strings} & -1.3 & [-20.3, +12.4] & +1.4 & -1.1 & 16.0 & +0.0 \\
-\texttt{textbuild} & -6.0 & [-14.0, -2.9] & -0.8 & -8.4 & 28.5 & -16.2 \\
-\texttt{words} & +4.0 & [-4.8, +11.8] & +1.8 & -2.0 & 169.9 & -9.0 \\
+\texttt{cart} & +6.2 & [+5.0, +9.8] & +6.1 & 17.3 & +0.0 \\
+\texttt{collatz} & +16.4 & [+16.1, +17.0] & +21.2 & 17.3 & +0.0 \\
+\texttt{dispatch} & -5.3 & [-5.5, -5.1] & -1.7 & 17.3 & +0.0 \\
+\texttt{fib} & -0.8 & [-1.7, +0.7] & +8.2 & 17.3 & +0.0 \\
+\texttt{jsondoc} & -4.4 & [-10.4, +1.6] & +0.5 & 57.0 & -11.6 \\
+\texttt{lists} & +3.4 & [+2.5, +8.3] & +15.3 & 17.3 & +0.0 \\
+\texttt{loop} & -2.6 & [-2.8, -2.6] & +22.9 & 17.3 & +0.0 \\
+\texttt{mandelbrot} & +1.3 & [+1.0, +1.6] & -8.7 & 17.3 & +0.0 \\
+\texttt{strings} & +1.4 & [+0.9, +1.9] & +4.4 & 17.3 & +0.0 \\
+\texttt{textbuild} & -8.7 & [-9.2, -8.2] & -0.3 & 28.5 & -16.0 \\
+\texttt{words} & -5.1 & [-6.5, -1.6] & +2.0 & 170.0 & -9.0 \\
 \midrule
-geo.\ mean & +5.7 & & +4.5 & +3.9 & & -3.9 \\
+geo.\ mean & -0.0 & & +6.0 & & -3.5 \\
 \bottomrule
 \end{tabular}

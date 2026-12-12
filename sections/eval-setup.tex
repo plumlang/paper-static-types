@@ -16,12 +16,14 @@ that completed that stage, all with the same compiler and the same default flags
 link-time or profile-guided optimisation), so that the binaries differ only in the specialisations they
 contain. Stage \emph{T1} is release 2.2.0, which introduced operand forms, compare-and-jump and in-place
 variable updates; \emph{+T3} adds in-place string append; \emph{+T2} adds fixed-offset field access and
-direct method calls; \emph{+T4} adds the call changes; and \emph{final} is the current VM with 16-byte
-values. A seventh binary is the same commit built with NaN-boxed values.
+direct method calls; \emph{+T4} adds the call changes; \emph{+RC} adds borrowed reads and moves on last
+use (and the interpreter-loop alignment of \cref{sec:eval-threats}); and \emph{+SI}, the final stage, is
+release 2.3.0 with the superinstructions and the branch fix of \cref{sec:design-super}. An eighth binary
+is release 2.3.0 built with NaN-boxed values.
 
-The ten benchmarks of the \plum repository \cite{plumlang} cover arithmetic loops (\texttt{loop},
+The eleven benchmarks of the \plum repository \cite{plumlang} cover arithmetic loops (\texttt{loop},
 \texttt{collatz}, \texttt{mandelbrot}), calls (\texttt{fib}), objects and methods (\texttt{cart},
-\texttt{dispatch}), text (\texttt{strings}, \texttt{textbuild}, \texttt{words}) and a JSON workload
+\texttt{dispatch}), collections passed to functions and indexed (\texttt{lists}), text (\texttt{strings}, \texttt{textbuild}, \texttt{words}) and a JSON workload
 (\texttt{jsondoc}). Each has a Python and a JavaScript twin implementing the same algorithm. Before any
 timing, every configuration and twin ran every benchmark once, and its output had to equal the
 baseline's byte for byte; all 100 combinations passed.
@@ -38,8 +40,7 @@ OS & Linux 7.0, x86-64 \\
 Compiler & GCC 15.2, \texttt{-O2 -DNDEBUG} for every \plum binary \\
 \plum & 2.1.4 (base) to current (final); 16-byte and 8-byte values \\
 Others & CPython 3.14.4; Node.js 24.21 with and without \texttt{--jitless} \\
-Runs & \nrounds{} timed runs per benchmark and configuration, interleaved in random order;
-\ncountRounds{} runs under \texttt{perf stat} for instructions and cycles \\
+Runs & \ncountRounds{} runs per benchmark and configuration under \texttt{perf stat} (cycles, instructions), interleaved in random order; \nrounds{} plain runs for wall-clock time and peak memory \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -48,7 +49,12 @@ Runs & \nrounds{} timed runs per benchmark and configuration, interleaved in ran
 Following Georges et al.\ \cite{georges2007} and Kalibera and Jones \cite{kalibera2013}, we treat every
 process invocation as one sample and report medians, not best-of-$n$. In each round, the
 configurations run in a fresh random order for every benchmark, so slow drift of the machine spreads
-across all of them. The speedup of configuration $c$ over the baseline on benchmark $b$ is the ratio of
+across all of them. The cost $T$ of a run is the number of core cycles it takes, read from the hardware
+counters with \texttt{perf stat}. The measurement machine is a laptop whose clock frequency cannot be
+fixed without administrator rights, and in a first run wall-clock times varied by up to a third between
+identical runs; cycles do not depend on the clock frequency and are far less disturbed by other
+programs, so we use them throughout and keep wall-clock time and peak memory from a separate set of
+plain runs. The speedup of configuration $c$ over the baseline on benchmark $b$ is the ratio of
 medians
 \begin{equation}
   S_b(c) \;=\; \frac{\operatorname{med}\, T_b(\mathrm{base})}{\operatorname{med}\, T_b(c)},
@@ -68,6 +74,6 @@ cycles $C$ of each run, from which
   \label{eq:ipc}
 \end{equation}
 Instruction counts are almost independent of machine noise, so they measure the first three terms of
-\cref{eq:cost} directly, while cycles and time also include the indirect cost $\delta_s$ of
+\cref{eq:cost} directly, while cycles also include the indirect cost $\delta_s$ of
 \cref{eq:delta}. \plum has no JIT and therefore no warm-up \cite{barrett2017}; each sample is a complete
 run, including start-up and compilation.

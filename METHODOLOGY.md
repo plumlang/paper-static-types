@@ -23,6 +23,11 @@ Every number in the paper comes from the process below, and every raw sample goe
   wrong", ASPLOS 2009).
 
 ## Runs
+- **Primary metric: core cycles** (`perf stat`, `cpu_core/cycles/`), 11 interleaved runs per benchmark
+  and configuration, CPython and Node.js included. On the development laptop the frequency governor can't
+  be fixed, and a first run (2026-12-12, kept in data/2026-12-12-wallclock/) showed wall-clock times
+  varying by up to a third between identical runs; cycles varied by 0.4% (median). Wall-clock time and
+  peak memory come from a separate, shorter set of plain runs.
 - Per benchmark and configuration: at least 30 process invocations, interleaved across configurations
   (A B C … then shuffled order), discarding nothing silently.
 - Plumlang has no JIT, so no warm-up within a process; check this by timing iterations within one run.

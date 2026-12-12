@@ -33,13 +33,13 @@ This paper makes the following contributions.
   \item A \emph{taxonomy} of compile-time specialisations for a statically typed bytecode VM, organised by
     the fact that licenses each one: a local type fact, a whole-program fact, or an ownership fact
     confirmed by a reference count at run time (\cref{sec:intro-taxonomy}).
-  \item The \emph{design and implementation} of seven specialisations in a production VM, each stated as
+  \item The \emph{design and implementation} of ten specialisations in a production VM, each stated as
     a rule from a typed program fragment to a shorter instruction sequence, together with the evidence
     that it preserves results, error messages and stack traces exactly (\cref{sec:design}).
   \item A \emph{cost model} that separates dispatch, operand traffic, reference-count updates and
     useful work, and that predicts which specialisations pay (\cref{sec:model}).
-  \item An \emph{evaluation} on ten benchmarks that measures each specialisation cumulatively, with
-    retired-instruction counts, cycles, wall-clock time with confidence intervals and peak memory,
+  \item An \emph{evaluation} on eleven benchmarks that measures each specialisation cumulatively, with
+    retired-instruction counts, cycles with confidence intervals, and peak memory,
     and compares the result with CPython and with Node.js with and without its JIT
     (\cref{sec:eval}).
   \item A \emph{negative result}: 8-byte NaN-boxed values, a standard technique in dynamic VMs, do not
@@ -77,7 +77,7 @@ conditional.
 \node[box, below=of jit, text width=3.0cm] (cp) {Template and copy-and-\\patch JITs \cite{xu2021,pep744}};
 \node[ours, below=of ct, text width=3.0cm] (t1) {\textbf{T1} Local type facts:\\operand source, fusion};
 \node[ours, below=of t1, text width=3.0cm] (t2) {\textbf{T2} Whole-program facts:\\fields, direct calls};
-\node[ours, below=of t2, text width=3.0cm] (t3) {\textbf{T3} Ownership facts:\\in-place update (tested)};
+\node[ours, below=of t2, text width=3.0cm] (t3) {\textbf{T3} Ownership facts:\\in-place update, moves};
 \node[ours, below=of t3, text width=3.0cm] (t4) {\textbf{T4} Representation:\\frames, value layout};
 \draw[arr] (rt) -- (ic); \draw[arr] (ct) -- (t1);
 \end{tikzpicture}
@@ -96,9 +96,9 @@ instruction tests a uniqueness fact with one comparison.}
 \toprule
 Class & Licensing fact & Removes & Section \\
 \midrule
-T1 & operand types proven by the checker & stack traffic, boolean values, tag checks & \ref{sec:design-operands}--\ref{sec:design-inplace} \\
+T1 & operand types proven by the checker & stack traffic, boolean values, tag checks, dispatch & \ref{sec:design-operands}--\ref{sec:design-inplace}, \ref{sec:design-super} \\
 T2 & no override exists anywhere in the program; fixed field order & method lookup, receiver count updates & \ref{sec:design-fields}--\ref{sec:design-calls} \\
-T3 & reference count is 1 and object not frozen (tested) & copies on update & \ref{sec:design-append} \\
+T3 & count is 1 and not frozen (tested); last use of a local; a slot's own reference & copies, count updates & \ref{sec:design-append}, \ref{sec:design-moves} \\
 T4 & callee and arity known; value types known & frame setup, return work, tag words & \ref{sec:design-frames}, \ref{sec:design-nanbox} \\
 \bottomrule
 \end{tabular}

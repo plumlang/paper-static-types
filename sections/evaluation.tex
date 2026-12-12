@@ -6,18 +6,23 @@
 distinct, statistically clear step. T1 alone, operands from the instruction, compare-and-jump and in-place
 variable updates, makes the VM \ngeoOperands$\times$ faster. The in-place append of T3 raises this to
 \ngeoAppend$\times$, almost entirely through one benchmark: \texttt{textbuild}, which builds a large string
-line by line, goes from quadratic to linear behaviour and becomes 6.97$\times$ faster in a single step.
-T2 brings the mean to \ngeoFields$\times$, again concentrated where it applies: \texttt{dispatch} and
-\texttt{cart}, whose inner loops call methods and update fields, jump from 1.11$\times$ to 3.42$\times$
-and from 1.26$\times$ to 2.70$\times$. T4 lifts the call-bound \texttt{fib} from 1.47$\times$ to
-3.29$\times$ and the mean to \ngeoCalls$\times$. The final VM is \ngeoFinal$\times$ faster than the
-baseline (95\% CI \ngeoFinalLo--\ngeoFinalHi), with a maximum of \nmaxFinal$\times$ on
-\texttt{\nmaxFinalBench}.
+line by line, goes from quadratic to linear behaviour and reaches \nsTextbuildAppend$\times$ in a single
+step. T2 brings the mean to \ngeoFields$\times$, again concentrated where it applies: \texttt{dispatch} and
+\texttt{cart}, whose inner loops call methods and update fields, move from \nsDispatchAppend$\times$ to
+\nsDispatchFields$\times$ and from \nsCartAppend$\times$ to \nsCartFields$\times$. T4 lifts the
+call-bound \texttt{fib} from \nsFibFields$\times$ to \nsFibCalls$\times$ and the mean to
+\ngeoCalls$\times$. Borrowed reads and moves (+RC) take the mean to \ngeoRefcounts$\times$, through the
+two benchmarks that pass collections and build text: \texttt{lists} from \nsListsCalls$\times$ to
+\nsListsRefcounts$\times$ and \texttt{strings} from \nsStringsCalls$\times$ to \nsStringsRefcounts$\times$.
+The superinstructions and the branch fix (+SI) finish at \ngeoFinal$\times$ (95\% CI
+\ngeoFinalLo--\ngeoFinalHi), with the arithmetic loops gaining most: \texttt{loop} from
+\nsLoopRefcounts$\times$ to \nsLoopFinal$\times$, \texttt{collatz} from \nsCollatzRefcounts$\times$ to
+\nsCollatzFinal$\times$. The largest final speedup is \nmaxFinal$\times$ on \texttt{\nmaxFinalBench}.
 
 The specialisations are largely independent: each benchmark gains at the stage whose licensing fact
-matches its hot path, and later stages rarely undo earlier gains. Three benchmarks gain little at any
-stage. \texttt{strings} (\nminFinal$\times$), \texttt{jsondoc} and \texttt{words} spend their time in the
-runtime library, splitting, hashing, formatting and parsing text, which is the term $W$ of
+matches its hot path, and later stages rarely undo earlier gains. Two benchmarks gain little at any
+stage: \texttt{jsondoc} (\nsJsondocFinal$\times$) and \texttt{words} (\nsWordsFinal$\times$) spend their
+time in the runtime library, parsing, hashing and splitting text, which is the term $W$ of
 \cref{eq:cost} that no instruction-level specialisation touches.
 
 \begin{table}[t]
@@ -33,7 +38,7 @@ runtime library, splitting, hashing, formatting and parsing text, which is the t
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  width=\columnwidth, height=4.4cm, ybar, bar width=12pt, ymin=0, ymax=2.6,
+  width=\columnwidth, height=4.4cm, ybar, bar width=12pt, ymin=0, ymax=3.3,
   ylabel={geometric-mean speedup}, ylabel style={font=\scriptsize},
   xtick=data, xticklabels from table={data/stages.dat}{label},
   tick label style={font=\scriptsize}, ymajorgrids, grid style={black!10},
@@ -46,7 +51,7 @@ runtime library, splitting, hashing, formatting and parsing text, which is the t
         y error minus expr=\thisrow{speedup}-\thisrow{lo}] {data/stages.dat};
 \end{axis}
 \end{tikzpicture}
-\caption{Geometric-mean speedup over the ten benchmarks after each stage (\cref{eq:geomean}), with 95\%
+\caption{Geometric-mean speedup over the eleven benchmarks after each stage (\cref{eq:geomean}), with 95\%
 bootstrap confidence intervals.}
 \label{fig:stages}
 \end{figure}
@@ -54,19 +59,28 @@ bootstrap confidence intervals.}
 \subsection{RQ2: where the time goes}\label{sec:eval-rq2}
 \Cref{tab:counts} compares retired instructions, cycles and IPC (\cref{eq:ipc}) between the baseline and
 the final VM. Over all benchmarks the final VM executes \ngeoInstrRatio$\times$ fewer instructions, close
-to its \ngeoFinal$\times$ speedup, and its IPC is essentially unchanged (\nipcBase{} against
-\nipcFinal{}, geometric means). Most of the gain is therefore the removal of instructions, the terms
-$N c_d$, $M c_m$ and $R c_r$ of \cref{eq:cost}, rather than better use of the processor.
+to its \ngeoFinal$\times$ speedup, and its IPC rises only modestly (\nipcBase{} to \nipcFinal{},
+geometric means). Most of the gain is therefore the removal of instructions, the terms $N c_d$, $M c_m$
+and $R c_r$ of \cref{eq:cost}, rather than better use of the processor.
 
 \Cref{fig:scatter} makes the relation visible: each benchmark's speedup against its reduction in
 instructions. Points on the diagonal gained exactly what the instruction count predicts. Most lie on or
-near it. Two deviations are instructive. \texttt{textbuild} lies far above the diagonal: removing the
-quadratic copy also removed memory traffic, and its IPC more than doubles. \texttt{loop} lies far below:
-it executes 2.84$\times$ fewer instructions but is only 1.39$\times$ faster, because its IPC halves
-(4.43 to 2.12). Its body is now a handful of specialised instructions, each of which loads and stores the
-VM's stack pointer through memory, so the loop is bound by that dependency chain rather than by the
-number of instructions. This is the indirect cost $\delta_s$ of \cref{eq:delta}, and it identifies the
-next optimisation: keeping the stack pointer in a register across instructions.
+near it, and \texttt{textbuild} lies far above: removing the quadratic copy also removed memory
+traffic, which instruction counts do not see.
+
+The most instructive point is one that is no longer an outlier. Before the final stage, \texttt{loop}
+executed \nloopIratioPre$\times$ fewer instructions than the baseline but ran only
+\nloopSpeedupPre$\times$ faster, because its IPC fell from \nloopIpcBase{} to \nloopIpcPre. Our first
+explanation was the obvious one for a stack machine: every instruction stores and reloads the stack
+pointer through memory, which forms a dependency chain. Keeping the stack pointer in a register made
+the VM slower (\cref{tab:rejected}), so the explanation was wrong. A hardware profile showed the actual
+chain: GCC~15 had compiled the end of every compare-and-jump into a conditional move, so the address of
+the next instruction waited for a comparison that itself waited for a division
+(\cref{sec:design-super}). Keeping that code a branch, together with the two superinstructions this loop
+uses, takes \texttt{loop} to \nloopIratioFinal$\times$ fewer instructions and \nloopSpeedupFinal$\times$
+faster at an IPC of \nloopIpcFinal{}; the final stage alone made it \nloopFixGain$\times$ faster. This is
+the indirect cost $\delta_s$ of \cref{eq:delta} at its largest: a code-generation decision of the C
+compiler, invisible in the instruction count, outweighed every specialisation applied to that loop.
 
 \begin{table}[t]
 \centering
@@ -81,22 +95,21 @@ next optimisation: keeping the stack pointer in a register across instructions.
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  width=\columnwidth, height=5.4cm, xmin=0.8, xmax=4, ymin=0.8, ymax=7.5, ymode=log, xmode=log,
+  width=\columnwidth, height=5.4cm, xmin=0.8, xmax=5, ymin=0.8, ymax=8, ymode=log, xmode=log,
   log basis x=2, log basis y=2,
-  xtick={1,1.5,2,3,4}, xticklabels={1,1.5,2,3,4},
+  xtick={1,1.5,2,3,4,5}, xticklabels={1,1.5,2,3,4,5},
   ytick={1,1.5,2,3,4,6}, yticklabels={1,1.5,2,3,4,6},
   xlabel={instruction reduction (base / final)}, ylabel={speedup (base / final)},
   label style={font=\scriptsize}, tick label style={font=\scriptsize}, grid=major, grid style={black!10},
   nodes near coords, point meta=explicit symbolic,
   every node near coord/.append style={font=\tiny, anchor=west, xshift=1pt}]
-\addplot[domain=0.8:4, samples=2, dashed, black!50] {x};
+\addplot[domain=0.8:5, samples=2, dashed, black!50] {x};
 \addplot[only marks, mark=*, mark size=1.6pt, blue!70!black]
   table[x=iratio, y=speedup, meta=bench] {data/scatter.dat};
 \end{axis}
 \end{tikzpicture}
 \caption{Speedup against reduction in retired instructions (log scales). On the dashed diagonal, time
-falls exactly with instruction count. \texttt{textbuild} gains extra from removed memory traffic;
-\texttt{loop} loses IPC to a dependency on the in-memory stack pointer.}
+falls exactly with instruction count. \texttt{textbuild} gains extra from removed memory traffic.}
 \label{fig:scatter}
 \end{figure}
 
@@ -108,7 +121,7 @@ baseline was already \ngeoBaseVsPy$\times$ faster than CPython; after specialisa
 disabled, which is the fairest comparison between interpreters, it moves from \ngeoBaseVsNodeJitless$\times$
 (slower) to \ngeoVsNodeJitless$\times$ (faster). V8's optimising JIT remains ahead overall
 (\ngeoVsNode$\times$), as expected of a compiler to machine code; \plum is faster than the JIT on
-\texttt{fib}, \texttt{textbuild} and \texttt{words}, where start-up, calls or library work dominate. These
+\texttt{fib}, \texttt{textbuild} and \texttt{words}, where start-up, calls or library work dominate. Cycles count every thread of a process, so Node.js's figures include its JIT compiler threads. These
 comparisons are between implementations rather than languages: CPython and V8 execute dynamically typed
 code and do work that \plum's checker has done in advance.
 
@@ -121,19 +134,22 @@ code and do work that \plum's checker has done in advance.
 \end{table}
 
 \subsection{RQ4: NaN boxing}\label{sec:eval-nanbox}
-\Cref{tab:nanbox} compares the NaN-boxed build with the 16-byte final VM. NaN boxing makes the VM slower by
-\nnanTimeAbs\% on the geometric mean, with the largest losses on the integer- and call-heavy
-\texttt{fib}, \texttt{collatz}, \texttt{mandelbrot} and \texttt{loop}. On integer code the instruction
-count rises (by 21.7\% on \texttt{collatz} and 23.7\% on \texttt{loop}), because every integer result must
-be range-checked against \cref{eq:nanbox}. Float code executes 11.1\% fewer instructions on
-\texttt{mandelbrot}, as floats need no tag at all, yet still takes more cycles, which we attribute to the
-larger interpreter loop and its 10-byte 64-bit constants: the $\delta_s$ term again. The gain is in memory.
-Benchmarks that hold large data shrink (\texttt{textbuild} by 16.2\%, \texttt{jsondoc} by 12.0\%,
-\texttt{words} by 9.0\%), and a program that holds four million integers, two million floats, a
-500{,}000-entry map and 300{,}000 objects drops from 162\,MB to 97\,MB (40.1\%). The small benchmarks stay
-at the process's fixed floor of about 16\,MB. We therefore keep 16-byte values as the default and offer
-NaN boxing as a build option for memory-bound use. The general lesson is that once instructions are typed,
-a compact value representation must be justified by memory, not by speed.
+\Cref{tab:nanbox} compares the NaN-boxed build with the 16-byte final VM. On the geometric mean the two
+take the same number of cycles (\nnanTime\%), although the NaN-boxed build executes more instructions
+(\nnanInstr\%). The effect splits by kind of work. Integer code pays: every integer result must be
+range-checked against \cref{eq:nanbox}, so \texttt{collatz} pays the most (instructions \nnanInsCollatz\%,
+cycles \nnanCycCollatz\%), followed by \texttt{cart} (cycles \nnanCycCart\%). Float code needs no tag at all,
+so \texttt{mandelbrot} executes fewer instructions (\nnanInsMandelbrot\%), yet its cycles barely move
+(\nnanCycMandelbrot\%), which we attribute to the larger interpreter loop and its 10-byte 64-bit constants:
+the $\delta_s$ term again. Programs that move many values gain from the smaller footprint
+(cycles: \texttt{textbuild} \nnanCycTextbuild\%, \texttt{dispatch} \nnanCycDispatch\%, \texttt{words}
+\nnanCycWords\%). The clear gain is memory. Benchmarks that hold large data shrink (peak memory: \texttt{textbuild} \nnanMemTextbuild\%,
+\texttt{jsondoc} \nnanMemJsondoc\%, \texttt{words} \nnanMemWords\%), and a
+program that holds four million integers, two million floats, a 500{,}000-entry map and 300{,}000 objects
+drops from 162\,MB to 97\,MB (40.1\%). The small benchmarks stay at the process's fixed floor of about
+17\,MB. We therefore keep 16-byte values as the default and offer NaN boxing as a build option for
+memory-bound use. The general lesson is that once instructions are typed, a compact value representation
+no longer pays for itself in speed and must be justified by memory.
 
 \begin{table}[t]
 \centering
@@ -148,11 +164,13 @@ and peak memory; positive means the 8-byte build is slower or larger}
 \subsection{RQ5: threats to validity}\label{sec:eval-threats}
 \emph{Measurement noise.} The median absolute deviation of repeated runs is \nmedianSpread\% of the
 median for the typical configuration and at most \nmaxSpread\%. The confidence intervals in
-\cref{tab:speedup,tab:nanbox} include this variation, and every effect we report has an interval that excludes
-a ratio of one. The machine is a development laptop rather than a dedicated server; runs were pinned to
-one performance core while unrelated work ran on other cores, which widens intervals but is spread evenly
-across configurations by the randomised interleaving. Instruction counts, which carry the main argument of
-RQ2, are insensitive to such interference.
+\cref{tab:speedup,tab:nanbox} include this variation. The machine is a development laptop rather than a
+dedicated server: its clock frequency follows the power governor and could not be fixed, and an editor
+and a browser ran alongside the measurements. We therefore measure core cycles rather than time
+(\cref{sec:eval-method}), pin every run to one performance core and interleave configurations in random
+order, so interference widens intervals but does not favour any configuration. Instruction counts, which
+carry the main argument of RQ2, are insensitive to all of this. The scripts reproduce every number from a
+clean checkout, and we intend to repeat the measurements on a dedicated machine with a fixed frequency.
 
 \emph{Code placement.} Changing an unrelated part of a program can move the interpreter loop in memory
 and change its speed \cite{mytkowicz2009,curtsinger2013}. During development we observed differences of up

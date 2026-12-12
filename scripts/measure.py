@@ -7,8 +7,10 @@ slow drift of the machine spreads over all of them.
 
   time pass:  plain runs; wall-clock time (perf_counter around the process)
               and peak resident memory (wait4's ru_maxrss).
-  count pass: runs under `perf stat` for retired instructions and cycles
-              (fewer rounds: instruction counts barely vary).
+  count pass: runs under `perf stat` for retired instructions and core
+              cycles, for every configuration and twin. Cycles are the
+              primary metric: unlike wall-clock time they don't change with
+              the CPU's frequency, which a laptop can't hold fixed.
 
 Before measuring, each program runs once per configuration and its output
 must equal the first configuration's, so every speedup is for the same
@@ -128,7 +130,7 @@ def main():
         w.writerow(["bench", "config", "round", "instructions", "cycles", "exit"])
         for rnd in range(a.count_rounds):
             for b in benches:
-                order = [c for c in cfgs if valid.get((c, b))]
+                order = [c for c in cfgs + twins if valid.get((c, b))]
                 rng.shuffle(order)
                 for c in order:
                     ins, cyc, code = counted(cmd_for(c, b), a.cpu)

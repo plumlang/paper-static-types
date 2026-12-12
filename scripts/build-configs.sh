@@ -26,6 +26,7 @@ c1-operands   v2.2.0
 c2-append     f115439
 c3-fields     a3a9b7e
 c4-calls      b9f232c
-c5-16byte     993d595
-c6-nanbox     993d595   NANBOX=1
+c5-refcounts  bccb246
+c6-final      v2.3.0
+x-nanbox      v2.3.0    NANBOX=1
 CONFIGS

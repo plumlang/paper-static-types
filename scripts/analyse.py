@@ -25,20 +25,27 @@ rng = random.Random(7)
 
 STAGES = [("c0-base", "Baseline (2.1.4)"), ("c1-operands", "+ T1 operands, fusion, in-place vars"),
           ("c2-append", "+ T3 in-place append"), ("c3-fields", "+ T2 fields, direct methods"),
-          ("c4-calls", "+ T4 cheaper calls"), ("c5-16byte", "Final (16-byte values)")]
+          ("c4-calls", "+ T4 cheaper calls"), ("c5-refcounts", "+ T3 moves, borrowed reads"),
+          ("c6-final", "+ T1 superinstructions (2.3.0)")]
 SHORT = {"c0-base": "base", "c1-operands": "T1", "c2-append": "+T3", "c3-fields": "+T2",
-         "c4-calls": "+T4", "c5-16byte": "final"}
-BASE, FINAL, NAN = "c0-base", "c5-16byte", "c6-nanbox"
+         "c4-calls": "+T4", "c5-refcounts": "+RC", "c6-final": "+SI"}
+BASE, FINAL, NAN = "c0-base", "c6-final", "x-nanbox"
 
-times, rss = defaultdict(list), defaultdict(list)
+# The cost of a run is its core cycles (perf stat), in billions: unlike
+# wall-clock time they don't change with the CPU's frequency, which a laptop
+# can't hold fixed. `wall` keeps the wall-clock seconds for reference, and
+# `rss` the peak memory.
+wall, rss = defaultdict(list), defaultdict(list)
 for r in csv.DictReader(open(DATA / "raw-time.csv")):
     if r["exit"] == "0":
-        times[(r["bench"], r["config"])].append(float(r["seconds"]))
+        wall[(r["bench"], r["config"])].append(float(r["seconds"]))
         rss[(r["bench"], r["config"])].append(int(r["maxrss_kb"]))
 counts = defaultdict(list)
+times = defaultdict(list)
 for r in csv.DictReader(open(DATA / "raw-count.csv")):
-    if r["exit"] == "0" and r["instructions"] not in ("", "None"):
+    if r["exit"] == "0" and r["instructions"] not in ("", "None") and r["cycles"] not in ("", "None"):
         counts[(r["bench"], r["config"])].append((int(r["instructions"]), int(r["cycles"])))
+        times[(r["bench"], r["config"])].append(int(r["cycles"]) / 1e9)
 
 benches = sorted({b for b, _ in times})
 med = lambda xs: st.median(xs)
@@ -74,7 +81,7 @@ def num(name, value):
 cfgs = [c for c, _ in STAGES]
 rows = []
 for x in benches:
-    cells = [f"{med(times[(x, BASE)]):.3f}"]
+    cells = [f"{med(times[(x, BASE)]):.2f}"]
     for c in cfgs[1:]:
         cells.append(f"{speedup(x, BASE, c):.2f}")
     lo, hi = ci(boot(x, BASE, FINAL))
@@ -92,10 +99,10 @@ rows.append(r"geo.\ mean & & " + " & ".join(f"\\textbf{{{g:.2f}}}" for _, g, _, 
     r"\begin{tabular}{@{}l r " + "r" * (len(cfgs) - 1) + r" c@{}}", r"\toprule",
     r"& base & \multicolumn{" + str(len(cfgs) - 1) + r"}{c}{speedup over base (cumulative)} & 95\% CI \\",
     r"\cmidrule(lr){3-" + str(len(cfgs) + 1) + "}",
-    r"Benchmark & (s) & " + " & ".join(SHORT[c] for c in cfgs[1:]) + r" & (final) \\", r"\midrule",
+    r"Benchmark & (Gcyc) & " + " & ".join(SHORT[c] for c in cfgs[1:]) + r" & (final) \\", r"\midrule",
     *rows, r"\bottomrule", r"\end{tabular}"]) + "\n")
 NAME = {"c1-operands": "Operands", "c2-append": "Append", "c3-fields": "Fields",
-        "c4-calls": "Calls", "c5-16byte": "Final"}
+        "c4-calls": "Calls", "c5-refcounts": "Refcounts", "c6-final": "Final"}
 for c, g, lo, hi in geo:
     num("geo" + NAME[c], f"{g:.2f}")
 num("geoFinalLo", f"{gl:.2f}"); num("geoFinalHi", f"{gh:.2f}")
@@ -144,7 +151,7 @@ num("ipcBase", f"{ipc0:.2f}"); num("ipcFinal", f"{ipc1:.2f}")
 others = [("python3", "CPython"), ("node-jitless", "Node (no JIT)"), ("node", "Node (JIT)")]
 rows = []
 for x in benches:
-    cells = [f"{med(times[(x, FINAL)]):.3f}"]
+    cells = [f"{med(times[(x, FINAL)]):.2f}"]
     for o, _ in others:
         cells.append(f"{speedup(x, o, FINAL):.2f}" if (x, o) in times else "--")
     rows.append(f"\\texttt{{{x}}} & " + " & ".join(cells) + r" \\")
@@ -162,32 +169,31 @@ rows.append(r"geo.\ mean & & " + " & ".join(gm) + r" \\")
 (TAB / "versus.tex").write_text("\n".join([
     r"\begin{tabular}{@{}l r rrr@{}}", r"\toprule",
     r"& \plum & \multicolumn{3}{c}{\plum speedup over} \\", r"\cmidrule(l){3-5}",
-    r"Benchmark & (s) & " + " & ".join(n for _, n in others) + r" \\", r"\midrule",
+    r"Benchmark & (Gcyc) & " + " & ".join(n for _, n in others) + r" \\", r"\midrule",
     *rows, r"\bottomrule", r"\end{tabular}"]) + "\n")
 vs_py = {x: speedup(x, "python3", FINAL) for x in benches}
 num("maxVsPy", f"{max(vs_py.values()):.2f}"); num("maxVsPyBench", max(vs_py, key=vs_py.get))
 num("minVsPy", f"{min(vs_py.values()):.2f}"); num("minVsPyBench", min(vs_py, key=vs_py.get))
 
-# Table: NaN boxing vs 16-byte, time, instructions, cycles, memory.
+# Table: NaN boxing vs 16-byte: cycles (with CI), instructions, peak memory.
 rows = []
 tr, ir, cr, mr = [], [], [], []
 for x in benches:
-    t = speedup(x, NAN, FINAL)  # med T(nanbox) / med T(16-byte): >1 means NaN boxing is slower
+    t = speedup(x, NAN, FINAL)  # cycles(nanbox) / cycles(16-byte): >1 means NaN boxing is slower
     lo, hi = ci(boot(x, NAN, FINAL))
     i16, i8 = mc(x, FINAL, 0), mc(x, NAN, 0)
-    c16, c8 = mc(x, FINAL, 1), mc(x, NAN, 1)
     m16, m8 = med(rss[(x, FINAL)]), med(rss[(x, NAN)])
-    tr.append(t); ir.append(i8 / i16); cr.append(c8 / c16); mr.append(m8 / m16)
+    tr.append(t); ir.append(i8 / i16); cr.append(t); mr.append(m8 / m16)
     rows.append(f"\\texttt{{{x}}} & {100*(t-1):+.1f} & [{100*(lo-1):+.1f}, {100*(hi-1):+.1f}] & "
-                f"{100*(i8/i16-1):+.1f} & {100*(c8/c16-1):+.1f} & {m16/1024:.1f} & {100*(m8/m16-1):+.1f}" + r" \\")
+                f"{100*(i8/i16-1):+.1f} & {m16/1024:.1f} & {100*(m8/m16-1):+.1f}" + r" \\")
 rows.append(r"\midrule")
-rows.append(f"geo.\\ mean & {100*(gmean(tr)-1):+.1f} & & {100*(gmean(ir)-1):+.1f} & {100*(gmean(cr)-1):+.1f} & & "
+rows.append(f"geo.\\ mean & {100*(gmean(tr)-1):+.1f} & & {100*(gmean(ir)-1):+.1f} & & "
             f"{100*(gmean(mr)-1):+.1f}" + r" \\")
 (TAB / "nanbox.tex").write_text("\n".join([
-    r"\begin{tabular}{@{}l r c r r r r@{}}", r"\toprule",
-    r"& \multicolumn{2}{c}{time (\%)} & instr. & cycles & \multicolumn{2}{c}{peak memory} \\",
-    r"\cmidrule(lr){2-3}\cmidrule(l){6-7}",
-    r"Benchmark & $\Delta$ & 95\% CI & $\Delta$\% & $\Delta$\% & 16\,B (MB) & $\Delta$\% \\", r"\midrule",
+    r"\begin{tabular}{@{}l r c r r r@{}}", r"\toprule",
+    r"& \multicolumn{2}{c}{cycles (\%)} & instr. & \multicolumn{2}{c}{peak memory} \\",
+    r"\cmidrule(lr){2-3}\cmidrule(l){5-6}",
+    r"Benchmark & $\Delta$ & 95\% CI & $\Delta$\% & 16\,B (MB) & $\Delta$\% \\", r"\midrule",
     *rows, r"\bottomrule", r"\end{tabular}"]) + "\n")
 num("nanTime", f"{100*(gmean(tr)-1):+.1f}"); num("nanTimeAbs", f"{abs(100*(gmean(tr)-1)):.1f}"); num("nanInstr", f"{100*(gmean(ir)-1):+.1f}")
 num("nanCycles", f"{100*(gmean(cr)-1):+.1f}"); num("nanMem", f"{100*(gmean(mr)-1):+.1f}")
@@ -212,3 +218,30 @@ with open(DATA / "scatter.dat", "w") as f:
         i0, i1 = mc(x, BASE, 0), mc(x, FINAL, 0)
         c0, c1 = mc(x, BASE, 1), mc(x, FINAL, 1)
         f.write(f"{x} {i0/i1:.4f} {speedup(x, BASE, FINAL):.4f} {(i1/c1)/(i0/c0):.4f}\n")
+
+# Every benchmark at every stage, for the text: \ns<Bench><Stage>, e.g. \nsDispatchFields.
+for x in benches:
+    for c in cfgs[1:]:
+        num(f"s{x.capitalize()}{NAME[c]}", f"{speedup(x, BASE, c):.2f}")
+
+# NaN boxing per benchmark: \nnanCyc<Bench> (cycles %), \nnanIns<Bench> (instructions %), \nnanMem<Bench>.
+for x in benches:
+    t = speedup(x, NAN, FINAL)
+    num(f"nanCyc{x.capitalize()}", f"{100*(t-1):+.1f}")
+    num(f"nanIns{x.capitalize()}", f"{100*(mc(x, NAN, 0)/mc(x, FINAL, 0)-1):+.1f}")
+    num(f"nanMem{x.capitalize()}", f"{100*(med(rss[(x, NAN)])/med(rss[(x, FINAL)])-1):+.1f}")
+
+# The conditional-move story (RQ2): `loop` before the branch fix (+RC) and after it (final).
+PRE = "c5-refcounts"
+for tag, c in (("Pre", PRE), ("Final", FINAL)):
+    i0, i1 = mc("loop", BASE, 0), mc("loop", c, 0)
+    c0, c1 = mc("loop", BASE, 1), mc("loop", c, 1)
+    num(f"loopIratio{tag}", f"{i0/i1:.2f}")
+    num(f"loopSpeedup{tag}", f"{speedup('loop', BASE, c):.2f}")
+    num(f"loopIpc{tag}", f"{i1/c1:.2f}")
+num("loopIpcBase", f"{mc('loop', BASE, 0)/mc('loop', BASE, 1):.2f}")
+num("loopFixGain", f"{speedup('loop', PRE, FINAL):.2f}")
+with open(TAB / "numbers.tex", "w") as f:
+    f.write("% Generated by scripts/analyse.py from data/raw-*.csv. Do not edit.\n")
+    for k, v in sorted(nums.items()):
+        f.write(f"\\newcommand{{\\n{k}}}{{{v}}}\n")

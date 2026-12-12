@@ -2,19 +2,20 @@
 \toprule
 & \plum & \multicolumn{3}{c}{\plum speedup over} \\
 \cmidrule(l){3-5}
-Benchmark & (s) & CPython & Node (no JIT) & Node (JIT) \\
+Benchmark & (Gcyc) & CPython & Node (no JIT) & Node (JIT) \\
 \midrule
-\texttt{cart} & 0.124 & 4.38 & 2.75 & 0.37 \\
-\texttt{collatz} & 0.451 & 5.40 & 1.44 & 0.56 \\
-\texttt{dispatch} & 0.090 & 3.38 & 3.23 & 0.39 \\
-\texttt{fib} & 0.020 & 3.00 & 3.46 & 1.42 \\
-\texttt{jsondoc} & 0.246 & 1.04 & 0.64 & 0.62 \\
-\texttt{loop} & 0.202 & 3.92 & 1.54 & 0.27 \\
-\texttt{mandelbrot} & 0.144 & 6.72 & 2.12 & 0.28 \\
-\texttt{strings} & 0.150 & 1.14 & 0.64 & 0.36 \\
-\texttt{textbuild} & 0.048 & 6.66 & 1.59 & 1.35 \\
-\texttt{words} & 0.284 & 1.17 & 1.46 & 1.04 \\
+\texttt{cart} & 0.56 & 4.11 & 2.68 & 0.32 \\
+\texttt{collatz} & 1.36 & 7.91 & 2.13 & 0.82 \\
+\texttt{dispatch} & 0.39 & 3.41 & 3.32 & 0.37 \\
+\texttt{fib} & 0.09 & 3.08 & 3.53 & 1.32 \\
+\texttt{jsondoc} & 1.04 & 1.03 & 0.62 & 0.60 \\
+\texttt{lists} & 0.72 & 3.09 & 3.33 & 0.70 \\
+\texttt{loop} & 0.32 & 10.52 & 4.25 & 0.68 \\
+\texttt{mandelbrot} & 0.51 & 8.14 & 2.63 & 0.32 \\
+\texttt{strings} & 0.39 & 1.94 & 1.03 & 0.54 \\
+\texttt{textbuild} & 0.21 & 6.62 & 1.42 & 1.27 \\
+\texttt{words} & 1.18 & 1.22 & 1.50 & 1.07 \\
 \midrule
-geo.\ mean & & \textbf{3.00} & \textbf{1.64} & \textbf{0.56} \\
+geo.\ mean & & \textbf{3.63} & \textbf{2.09} & \textbf{0.65} \\
 \bottomrule
 \end{tabular}

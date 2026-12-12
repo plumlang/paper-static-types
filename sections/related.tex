@@ -31,8 +31,9 @@ is a typed subset of Lua compiled ahead of time to C, intended as a fast compani
 typed language \cite{gualandi2020}. Both confirm that types pay off, but both target an existing dynamic
 runtime with a tracing collector, whereas \plum is statically typed throughout and its VM was designed
 for typed bytecode from the start. Closest in spirit is the classic comparison of stack and register
-VMs \cite{shi2008}, the design of Lua~5's register VM \cite{lua5} and the study of dispatch costs in
-efficient interpreters \cite{ertl2003,rohou2015}; we take these as the baseline knowledge on which
+VMs \cite{shi2008}, the design of Lua~5's register VM \cite{lua5}, superoperators and superinstructions
+\cite{proebsting1995,casey2007}, and the study of dispatch costs in efficient interpreters
+\cite{ertl2003,rohou2015}; we take these as the baseline knowledge on which
 typed specialisation builds.
 
 \subsection{Reference counting and in-place update}

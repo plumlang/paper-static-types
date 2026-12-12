@@ -4,12 +4,12 @@ before the first instruction executes. We ask how much of a bytecode interpreter
 remove using static facts alone, with no profiling, no self-modifying bytecode and no JIT, in a virtual
 machine that manages memory by reference counting with copy-on-write. We present a taxonomy of
 compile-time specialisation organised by the fact that licenses each transformation (local types,
-whole-program facts, tested ownership and representation), seven specialisations implemented in the
-\plum language, and a cost model that predicts where they pay. On ten benchmarks, measured cumulatively
+whole-program facts, ownership and representation), ten specialisations implemented in the
+\plum language, and a cost model that predicts where they pay. On eleven benchmarks, measured cumulatively
 with hardware counters and bootstrap confidence intervals, the specialisations cut retired instructions by
 \ngeoInstrRatio$\times$ and make the interpreter \ngeoFinal$\times$ faster than its baseline (up to
 \nmaxFinal$\times$), \ngeoVsPy$\times$ faster than CPython~3.14 and \ngeoVsNodeJitless$\times$ faster than
-Node.js without its JIT. Speedups track instruction counts except where a remaining memory dependency
-lowers throughput, as the model predicts. NaN-boxed 8-byte values, a standard technique, turn out
-\nnanTimeAbs\% slower once instructions are typed, while saving up to 40\% of memory: compact values must
-be justified by memory, not by speed.
+Node.js without its JIT. Speedups track instruction counts, with one instructive exception: a conditional move chosen by the C
+compiler, invisible in the instruction count, cost a tight loop more than half its speed. NaN-boxed 8-byte values, a standard technique, turn out
+no faster once instructions are typed, while saving up to 40\% of memory: compact values must be
+justified by memory, not by speed.

@@ -30,6 +30,10 @@ Field update & T2 & \texttt{self.c += 1} $\to$ \texttt{FIELD\_ADD\_INT\_K} & 5 i
 Direct method call & T2 & \texttt{a.m()} $\to$ \texttt{CALL\_METHOD} & table lookup \\
 Known-callee call & T4 & \texttt{f(x)} $\to$ \texttt{CALL\_GLOBAL} & 1 instr., checks \\
 Self tail call & T4 & \texttt{return f(..)} $\to$ \texttt{TAIL\_SELF} & a frame \\
+Borrowed read & T3 & \texttt{xs[i]} $\to$ \texttt{INDEX\_LIST\_LL} & 3 instr., 2 RC \\
+Move on last use & T3 & \texttt{f(xs)}, last read $\to$ \texttt{MOVE\_LOCAL} & a copy, 2 RC \\
+Fused test & T1 & \texttt{if x \% k == 0} $\to$ \texttt{JUMP\_IF\_NOT\_MOD\_EQ0\_LK} & 2 instr. \\
+Bottom-tested loop & T1 & \texttt{while i < n} $\to$ \texttt{LOOP\_IF\_LT\_INT\_LK} & 2 instr. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -134,6 +138,44 @@ printed by \texttt{plum dis}. Per loop iteration, the path that skips the call e
 \label{fig:account}
 \end{figure*}
 
+\subsection{T3: moves on last use and borrowed reads}\label{sec:design-moves}
+Profiling the remaining overhead showed two sources of count updates. In a collection-heavy benchmark,
+12\% of all executed instructions pushed a local list only to index it: \texttt{xs[i]} loaded the
+list (one increment), loaded the index, indexed, and released the list (one call to decrement). The
+slot already holds a reference for the duration of the instruction, so \texttt{INDEX\_LIST\_L},
+\texttt{INDEX\_LIST\_LL} and \texttt{LEN\_L} read the list, string or map where it lies and count
+nothing: a \emph{borrowed read}, the same fact that licenses \texttt{GET\_FIELD\_L}
+(\cref{sec:design-fields}). The second source is copies that are never used again. A liveness analysis
+over each function's bytecode finds the last read of every local, and the compiler turns it into
+\texttt{MOVE\_LOCAL}, which transfers the slot's reference instead of adding one, so a list passed on
+its last use is updated in place by the callee rather than copied (\cref{eq:unique} then holds). The
+analysis is conservative: a \texttt{try} handler counts as reachable from every instruction it covers,
+creating a closure counts as reading every slot, and captured variables are never moved. It moves only
+strings and collections of plain data: moving an object could free it earlier, which a program can
+observe through weak references or files closing. Finally, interpolation writes integer, boolean and
+string parts straight into the result (\texttt{BUILD\_TEXT}) instead of building a temporary string for
+each, which removes allocations rather than counts.
+
+\subsection{T1: superinstructions}\label{sec:design-super}
+With the specialisations above in place, we counted every executed pair of instructions over the
+benchmark suite (780\,M instructions) to find what dispatch remained, the classic route to
+superinstructions \cite{proebsting1995,casey2007}. The four pairs we fused each
+remove a dispatch and a stack transfer: a remainder test against zero followed by its branch
+(\texttt{if x \% k == 0}, 7.1\% of all executed instructions), \texttt{s += v} with \texttt{v} computed
+on the stack, arithmetic between two locals (\texttt{ADD\_INT\_LL} and its siblings), and a \texttt{while}
+loop over an integer local whose test is repeated at the bottom of the body
+(\texttt{LOOP\_IF\_LT\_INT\_LK}), so that each iteration ends in one conditional branch instead of a
+jump followed by the test. Each was measured on its own against the build without it and kept only for
+a gain (\cref{tab:rejected}).
+
+Measuring them exposed a larger effect that is not a specialisation at all. GCC~15 compiled the end of
+every compare-and-jump, \texttt{if (!holds) ip += d}, into a conditional move. The address of the next
+instruction then depends on the comparison, and in a loop whose comparison waits for a division the
+processor cannot run ahead: 45 cycles per iteration. GCC~13 emitted a branch, which the processor
+predicts. An empty \texttt{asm volatile("")} on the taken path keeps it a branch with both compilers.
+This is the indirect cost $\delta_s$ of \cref{eq:delta} in its purest form: the instruction count was
+unchanged, and its removal made the affected benchmark 2.3 times faster (\cref{sec:eval-rq2}).
+
 \subsection{T4: value representation, a negative result}\label{sec:design-nanbox}
 Halving values from 16 to 8 bytes by NaN boxing is the usual next step in a dynamic VM. We implemented it
 as a build option sharing one source with the 16-byte layout through accessor functions
@@ -173,6 +215,41 @@ saving in $c_m$ is offset by new work and by $\delta_s$.
 objects.}
 \label{fig:nanbox}
 \end{figure}
+
+\subsection{Measured and not adopted}\label{sec:design-rejected}
+\Cref{tab:rejected} lists the changes we built, measured and did not keep. Two deserve comment. Keeping
+the VM's stack pointer in a register across instructions, the usual remedy for the store and reload that
+every stack instruction performs, required splitting the interpreter loop so the hot instructions could
+keep it in a local; the extra dispatch and register pressure made it 9.7\% slower with GCC~15 and 1.9\%
+with GCC~13, and the dependency it was meant to break turned out to be the conditional move above.
+A register-based encoding was prototyped for arithmetic on locals: 23 three-address instructions and a
+compiler rule that computes \texttt{x = e} directly into \texttt{x}'s slot. It removed 11.7\% and 20.5\%
+of the dispatched instructions on the two arithmetic benchmarks and 10.5\% and 19.6\% of their cycles,
+4 to 6 cycles per dispatch removed, and nothing elsewhere. Extrapolating from the share of pure
+data-movement instructions that remain, a full register VM would gain 3--11\% on the suite for a
+rewrite of roughly 4{,}000 lines of the compiler; we leave register-form arithmetic for a future
+re-encoding of the instruction set rather than a separate VM.
+
+\begin{table}[t]
+\centering
+\caption{Changes measured and not adopted (GCC~15 unless noted)}
+\label{tab:rejected}
+\scriptsize
+\begin{tabular}{@{}p{3.1cm} p{4.6cm}@{}}
+\toprule
+Change & Measured effect \\
+\midrule
+Threaded dispatch (computed goto) & one benchmark $+3.5$\%, another $-20$\% \\
+Per-call-site inline caches & not needed: method tables index in one step \\
+Bottom-tested \texttt{FOR\_EACH} & $+8.6$\% instructions in the whole loop (register allocation) \\
+Fused \texttt{for-each} back-edge & within noise ($-1.8$\%, $+1.3$\%) \\
+Stack pointer in a register & $+9.7$\% cycles (GCC~15), $+1.9$\% (GCC~13) \\
+Register VM (prototype) & $-10.5$\% and $-19.6$\% cycles on two benchmarks; est.\ 3--11\% overall \\
+8-byte NaN-boxed values & no faster on the geometric mean; memory up to $-40$\% (\cref{sec:eval-nanbox}) \\
+Moving objects on last use & changes observable lifetimes (weak references, files) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Preserving behaviour}\label{sec:design-correct}
 Equivalence (rule 1) is enforced by tests rather than assumed. Every specialisation ships with golden

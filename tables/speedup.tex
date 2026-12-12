@@ -1,20 +1,21 @@
-\begin{tabular}{@{}l r rrrrr c@{}}
+\begin{tabular}{@{}l r rrrrrr c@{}}
 \toprule
-& base & \multicolumn{5}{c}{speedup over base (cumulative)} & 95\% CI \\
-\cmidrule(lr){3-7}
-Benchmark & (s) & T1 & +T3 & +T2 & +T4 & final & (final) \\
+& base & \multicolumn{6}{c}{speedup over base (cumulative)} & 95\% CI \\
+\cmidrule(lr){3-8}
+Benchmark & (Gcyc) & T1 & +T3 & +T2 & +T4 & +RC & +SI & (final) \\
 \midrule
-\texttt{cart} & 0.409 & 1.28 & 1.26 & 2.70 & 3.29 & 3.30 & [3.09, 3.44] \\
-\texttt{collatz} & 1.327 & 2.26 & 2.24 & 2.28 & 2.87 & 2.94 & [2.89, 3.46] \\
-\texttt{dispatch} & 0.316 & 1.13 & 1.11 & 3.42 & 3.55 & 3.50 & [3.42, 4.06] \\
-\texttt{fib} & 0.067 & 1.30 & 1.31 & 1.47 & 3.29 & 3.30 & [3.08, 3.45] \\
-\texttt{jsondoc} & 0.252 & 1.04 & 1.02 & 1.01 & 0.97 & 1.03 & [0.97, 1.06] \\
-\texttt{loop} & 0.281 & 1.40 & 1.38 & 1.36 & 1.38 & 1.39 & [1.34, 1.52] \\
-\texttt{mandelbrot} & 0.359 & 2.17 & 2.20 & 2.27 & 2.48 & 2.49 & [2.32, 2.59] \\
-\texttt{strings} & 0.154 & 1.04 & 1.07 & 1.06 & 1.04 & 1.02 & [0.83, 1.09] \\
-\texttt{textbuild} & 0.331 & 1.01 & 6.97 & 6.76 & 6.97 & 6.92 & [6.36, 7.07] \\
-\texttt{words} & 0.320 & 1.09 & 1.13 & 1.15 & 1.13 & 1.13 & [1.09, 1.19] \\
+\texttt{cart} & 1.82 & 1.28 & 1.27 & 2.72 & 3.21 & 3.28 & 3.25 & [3.24, 3.36] \\
+\texttt{collatz} & 5.94 & 2.24 & 2.23 & 2.26 & 2.85 & 2.93 & 4.37 & [4.36, 4.41] \\
+\texttt{dispatch} & 1.41 & 1.16 & 1.13 & 3.53 & 3.57 & 3.59 & 3.63 & [3.62, 3.64] \\
+\texttt{fib} & 0.29 & 1.31 & 1.30 & 1.47 & 3.36 & 3.29 & 3.39 & [3.36, 3.45] \\
+\texttt{jsondoc} & 1.11 & 1.06 & 0.99 & 0.98 & 1.00 & 1.07 & 1.07 & [1.02, 1.14] \\
+\texttt{lists} & 1.95 & 1.44 & 1.44 & 1.56 & 1.50 & 2.16 & 2.71 & [2.69, 2.84] \\
+\texttt{loop} & 1.24 & 1.37 & 1.37 & 1.33 & 1.35 & 1.36 & 3.92 & [3.91, 3.93] \\
+\texttt{mandelbrot} & 1.54 & 2.11 & 2.11 & 2.18 & 2.41 & 2.39 & 3.04 & [3.04, 3.05] \\
+\texttt{strings} & 0.68 & 1.04 & 1.06 & 1.05 & 1.03 & 1.76 & 1.76 & [1.75, 1.77] \\
+\texttt{textbuild} & 1.47 & 1.00 & 7.21 & 7.11 & 7.23 & 7.11 & 7.09 & [7.06, 7.13] \\
+\texttt{words} & 1.37 & 1.08 & 1.16 & 1.18 & 1.13 & 1.18 & 1.16 & [1.15, 1.19] \\
 \midrule
-geo.\ mean & & \textbf{1.31} & \textbf{1.60} & \textbf{1.95} & \textbf{2.23} & \textbf{2.24} & [2.18, 2.28] \\
+geo.\ mean & & \textbf{1.32} & \textbf{1.58} & \textbf{1.91} & \textbf{2.15} & \textbf{2.36} & \textbf{2.81} & [2.81, 2.84] \\
 \bottomrule
 \end{tabular}

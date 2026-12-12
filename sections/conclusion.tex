@@ -3,19 +3,19 @@
 We set out to measure how far a bytecode interpreter can go when every specialisation is chosen by the
 compiler from facts the type checker has already proven, in a VM that manages memory by reference
 counting and never changes its code at run time. Organised by the fact that licenses them, local type
-facts, whole-program facts, tested ownership facts and representation choices, seven specialisations
+facts, whole-program facts, ownership facts and representation choices, ten specialisations
 reduce the instructions a program executes by a geometric mean of \ngeoInstrRatio$\times$ and make
-\plum \ngeoFinal$\times$ faster than its own baseline across ten benchmarks (95\% CI
+\plum \ngeoFinal$\times$ faster than its own baseline across eleven benchmarks (95\% CI
 \ngeoFinalLo--\ngeoFinalHi), with no guards, no fallback paths and no warm-up; the result is
 \ngeoVsPy$\times$ faster than CPython~3.14 and \ngeoVsNodeJitless$\times$ faster than Node.js without its
 JIT on the same programs. The gains follow the cost model of \cref{sec:model}: they are largest where
 dispatch, operand traffic and calls dominate, and small where library work does, and the one
 specialisation that did not pay, NaN boxing, failed for the reason the model predicts, since typing had
-already removed the tag checks it would have made cheaper, while its memory saving remains real. As
-future scope, the remaining reference-count updates are the largest overhead left in the cost model and
-are the target of ongoing work on borrowed parameters and moves on last use; superinstructions and a
-register-based design \cite{shi2008,lua5} are to be evaluated under the same discipline of immutable
-bytecode; isolates will let several threads share the specialised code without locks; and a native
+already removed the tag checks it would have made cheaper, while its memory saving remains real; and the
+largest single effect came from the C compiler's code generation, which only measurement could reveal. As
+future scope, a register form for arithmetic on locals \cite{shi2008,lua5}, which our prototype puts at
+3--11\%, belongs in a re-encoding of the instruction set rather than a separate virtual machine;
+borrowed parameters remain open where they conflict with moves; isolates will let several threads share the specialised code without locks; and a native
 compiler will test how much of the benefit carries over from interpretation to compiled code. The
 compiler, virtual machine and benchmarks are open source in the \plum repository \cite{plumlang}, and
 the measurement scripts and raw data will be released with the artifact.
