@@ -2,7 +2,7 @@
 
 **Compile-Time Specialisation in a Reference-Counted Virtual Machine**
 
-Ayushman Bhattacharya (Founder, Elixpo) and Anwesha Chakraborty (Researcher, Elixpo).
+Ayushman Bhattacharya and Anwesha Chakraborty (Elixpo).
 IEEE two-column conference format (`IEEEtran`). Preprint on arXiv (cs.PL, cross-listed to cs.PF).
 
 This repository is the paper's artifact: its source, the benchmarks, the measurement scripts and the
