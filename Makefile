@@ -12,7 +12,7 @@ ARXIV_FILES = main.tex main.bbl macros.tex sections/*.tex tables/*.tex listings/
               data/stages.dat data/scatter.dat data/perbench.dat
 .PHONY: arxiv
 arxiv: all
-	rm -rf arxiv && mkdir -p arxiv/src
+	rm -rf arxiv/src arxiv/plumlang-static-types-arxiv.tar.gz && mkdir -p arxiv/src
 	tar cf - $(ARXIV_FILES) | (cd arxiv/src && tar xf -)
 	cd arxiv/src && pdflatex -interaction=nonstopmode main.tex >/dev/null && pdflatex -interaction=nonstopmode main.tex >/dev/null
 	@grep -q 'undefined' arxiv/src/main.log && { echo "arxiv: undefined references"; exit 1; } || true

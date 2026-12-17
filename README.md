@@ -3,7 +3,11 @@
 **Compile-Time Specialisation in a Reference-Counted Virtual Machine**
 
 Ayushman Bhattacharya (Pollinations.ai) and Anwesha Chakraborty (Researcher, Elixpo).
-IEEE two-column conference format (`IEEEtran`). Venue to be decided once the draft is final.
+IEEE two-column conference format (`IEEEtran`). Preprint on arXiv (cs.PL, cross-listed to cs.PF).
+
+This repository is the paper's artifact: its source, the benchmarks, the measurement scripts and the
+raw data behind every number in it. The tag `arxiv-v1` is the version submitted to arXiv.
+The compiler and virtual machine are in [plumlang/plumlang](https://github.com/plumlang/plumlang).
 
 ## Build the paper
 
@@ -29,3 +33,9 @@ Every number in the text comes from `tables/numbers.tex` (generated), never type
 - `scripts/`, `data/`, `tables/`: measurement, raw data, generated tables and plot data.
 
 The work itself lives in [plumlang/plumlang](https://github.com/plumlang/plumlang).
+
+## Licence
+
+The scripts and benchmark programs are Apache-2.0, as Plumlang is. The raw data and generated tables
+are CC BY 4.0. The paper's text and figures are © 2026 the authors, distributed on arXiv under its
+non-exclusive licence.

@@ -17,12 +17,12 @@ acting together on one function. Three rules hold for all of them:
 \caption{Catalogue of specialisations (class from \cref{tab:taxonomy})}
 \label{tab:catalogue}
 \scriptsize
-\begin{tabular}{@{}l l p{2.5cm} l@{}}
+\begin{tabular}{@{}l l >{\raggedright\arraybackslash}p{2.5cm} l@{}}
 \toprule
 Specialisation & Class & Example & Replaces \\
 \midrule
 Operand from instruction & T1 & \texttt{i + 1} $\to$ \texttt{ADD\_INT\_LK} & 3 instr. \\
-Compare and jump & T1 & \texttt{while i < n} $\to$ \texttt{JUMP\_IF\_NOT\_LT\_INT} & 2 instr. \\
+Compare and jump & T1 & \texttt{while i < n} $\to$ \texttt{JUMP\_IF\_NOT\_\allowbreak{}LT\_INT} & 2 instr. \\
 In-place variable update & T1 & \texttt{n += 1} $\to$ \texttt{LOCAL\_ADD\_INT\_K} & 4 instr. \\
 In-place string append & T3 & \texttt{s += t} $\to$ \texttt{APPEND\_LOCAL} & copy of \texttt{s} \\
 Field of a local & T2 & \texttt{self.x} $\to$ \texttt{GET\_FIELD\_L} & 2 instr., 2 RC \\
@@ -32,7 +32,7 @@ Known-callee call & T4 & \texttt{f(x)} $\to$ \texttt{CALL\_GLOBAL} & 1 instr., c
 Self tail call & T4 & \texttt{return f(..)} $\to$ \texttt{TAIL\_SELF} & a frame \\
 Borrowed read & T3 & \texttt{xs[i]} $\to$ \texttt{INDEX\_LIST\_LL} & 3 instr., 2 RC \\
 Move on last use & T3 & \texttt{f(xs)}, last read $\to$ \texttt{MOVE\_LOCAL} & a copy, 2 RC \\
-Fused test & T1 & \texttt{if x \% k == 0} $\to$ \texttt{JUMP\_IF\_NOT\_MOD\_EQ0\_LK} & 2 instr. \\
+Fused test & T1 & \texttt{if x \% k == 0} $\to$ \texttt{JUMP\_IF\_NOT\_\allowbreak{}MOD\_EQ0\_LK} & 2 instr. \\
 Bottom-tested loop & T1 & \texttt{while i < n} $\to$ \texttt{LOOP\_IF\_LT\_INT\_LK} & 2 instr. \\
 \bottomrule
 \end{tabular}
@@ -52,7 +52,7 @@ floating-point arithmetic is converted at compile time, and literals from $-2^{1
 in the instruction itself rather than in the constant pool.
 
 \subsection{T1: compare and jump}\label{sec:design-compare}
-A condition such as \texttt{while i < n} compiles to a single \texttt{JUMP\_IF\_NOT\_LT\_INT} instead of
+A condition such as \texttt{while i < n} compiles to a single \texttt{JUMP\_IF\_NOT\_\allowbreak{}LT\_INT} instead of
 a comparison that pushes a boolean followed by a jump that pops it. Combined forms compare a local with a
 literal (\texttt{JUMP\_IF\_NOT\_EQ\_INT\_K} in \cref{fig:account}). A condition \texttt{a and b} compiles
 to one jump per operand and never materialises a boolean.
@@ -124,11 +124,11 @@ an error inside them must show their frame.
 \end{minipage}\hfill
 \begin{minipage}[t]{0.34\textwidth}
 \textbf{\scriptsize (b) Baseline 2.1.4}
-\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-34}]{listings/account-2.1.4.dis}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, breaklines=true, breakatwhitespace=true, breakindent=0pt, linerange={11-34}]{listings/account-2.1.4.dis}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.34\textwidth}
 \textbf{\scriptsize (c) With specialisation}
-\lstinputlisting[basicstyle=\scriptsize\ttfamily, linerange={11-37}]{listings/account-main.dis}
+\lstinputlisting[basicstyle=\scriptsize\ttfamily, breaklines=true, breakatwhitespace=true, breakindent=0pt, linerange={11-37}]{listings/account-main.dis}
 \end{minipage}
 \caption{One function under the baseline (b) and with the specialisations of \cref{sec:design} (c), as
 printed by \texttt{plum dis}. Per loop iteration, the path that skips the call executes 7 instructions in
