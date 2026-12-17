@@ -31,8 +31,9 @@ quickening and inline caches and makes compile-time specialisation the only kind
 This paper makes the following contributions.
 \begin{enumerate}
   \item A \emph{taxonomy} of compile-time specialisations for a statically typed bytecode VM, organised by
-    the fact that licenses each one: a local type fact, a whole-program fact, or an ownership fact
-    confirmed by a reference count at run time (\cref{sec:intro-taxonomy}).
+    the fact that licenses each one: a local type fact, a whole-program fact, an ownership fact
+    confirmed by a reference count at run time, or a choice of value representation
+    (\cref{sec:intro-taxonomy}).
   \item The \emph{design and implementation} of ten specialisations in a production VM, each stated as
     a rule from a typed program fragment to a shorter instruction sequence, together with the evidence
     that it preserves results, error messages and stack traces exactly (\cref{sec:design}).
@@ -92,7 +93,7 @@ instruction tests a uniqueness fact with one comparison.}
 \caption{Classes of compile-time specialisation in \plum}
 \label{tab:taxonomy}
 \scriptsize
-\begin{tabular}{@{}l p{2.3cm} p{2.0cm} l@{}}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.0cm} l@{}}
 \toprule
 Class & Licensing fact & Removes & Section \\
 \midrule

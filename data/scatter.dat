@@ -1,12 +1,12 @@
-bench iratio speedup ipcratio
-cart 2.8240 3.2536 1.1521
-collatz 4.4163 4.3666 0.9887
-dispatch 2.8098 3.6285 1.2914
-fib 3.1749 3.3921 1.0684
-jsondoc 1.0649 1.0742 1.0088
-lists 2.6563 2.7091 1.0199
-loop 4.1926 3.9196 0.9349
-mandelbrot 2.5962 3.0440 1.1725
-strings 1.7682 1.7605 0.9956
-textbuild 3.1512 7.0905 2.2501
-words 1.1697 1.1592 0.9910
+bench iratio speedup ipcratio side
+cart 2.8240 3.2536 1.1521 north
+collatz 4.4163 4.3666 0.9887 west
+dispatch 2.8098 3.6285 1.2914 east
+fib 3.1749 3.3921 1.0684 west
+jsondoc 1.0649 1.0742 1.0088 east
+lists 2.6563 2.7091 1.0199 west
+loop 4.1926 3.9196 0.9349 west
+mandelbrot 2.5962 3.0440 1.1725 east
+strings 1.7682 1.7605 0.9956 west
+textbuild 3.1512 7.0905 2.2501 west
+words 1.1697 1.1592 0.9910 west

@@ -100,11 +100,12 @@ compiler, invisible in the instruction count, outweighed every specialisation ap
   xtick={1,1.5,2,3,4,5}, xticklabels={1,1.5,2,3,4,5},
   ytick={1,1.5,2,3,4,6}, yticklabels={1,1.5,2,3,4,6},
   xlabel={instruction reduction (base / final)}, ylabel={speedup (base / final)},
-  label style={font=\scriptsize}, tick label style={font=\scriptsize}, grid=major, grid style={black!10},
-  nodes near coords, point meta=explicit symbolic,
-  every node near coord/.append style={font=\tiny, anchor=west, xshift=1pt}]
+  label style={font=\scriptsize}, tick label style={font=\scriptsize}, grid=major, grid style={black!10}]
 \addplot[domain=0.8:5, samples=2, dashed, black!50] {x};
-\addplot[only marks, mark=*, mark size=1.6pt, blue!70!black]
+\addplot[only marks, mark=*, mark size=1.6pt, blue!70!black,
+  nodes near coords, point meta=explicit symbolic,
+  visualization depends on={value \thisrow{side} \as \labelside},
+  every node near coord/.append style={font=\tiny, anchor=\labelside, inner sep=1.5pt}]
   table[x=iratio, y=speedup, meta=bench] {data/scatter.dat};
 \end{axis}
 \end{tikzpicture}
@@ -182,7 +183,7 @@ range by an order of magnitude.
 \emph{Construct validity.} Stage T1 is a release, and so contains every other change made between 2.1.4
 and 2.2.0, not only the specialisations; the later stages are single changes. Each sample includes
 process start-up and compilation, which favours short-running benchmarks for \plum and against Node.js's
-JIT. The suite has ten programs, written by the \plum authors with twins in Python and JavaScript; Lua
+JIT. The suite has eleven programs, written by the \plum authors with twins in Python and JavaScript; Lua
 was not available on the measurement machine.
 
 \emph{External validity.} The results come from one processor family and one compiler. The NaN-boxing

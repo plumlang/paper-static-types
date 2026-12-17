@@ -26,7 +26,7 @@ The eleven benchmarks of the \plum repository \cite{plumlang} cover arithmetic l
 \texttt{dispatch}), collections passed to functions and indexed (\texttt{lists}), text (\texttt{strings}, \texttt{textbuild}, \texttt{words}) and a JSON workload
 (\texttt{jsondoc}). Each has a Python and a JavaScript twin implementing the same algorithm. Before any
 timing, every configuration and twin ran every benchmark once, and its output had to equal the
-baseline's byte for byte; all 100 combinations passed.
+baseline's byte for byte; all 121 combinations (eight builds and three other runtimes) passed.
 
 \begin{table}[t]
 \centering
@@ -38,7 +38,7 @@ baseline's byte for byte; all 100 combinations passed.
 CPU & Intel Core i5-13450HX (6 P-cores, 4 E-cores); runs pinned to one P-core \\
 OS & Linux 7.0, x86-64 \\
 Compiler & GCC 15.2, \texttt{-O2 -DNDEBUG} for every \plum binary \\
-\plum & 2.1.4 (base) to current (final); 16-byte and 8-byte values \\
+\plum & 2.1.4 (base) to 2.3.0 (final); 16-byte and 8-byte values \\
 Others & CPython 3.14.4; Node.js 24.21 with and without \texttt{--jitless} \\
 Runs & \ncountRounds{} runs per benchmark and configuration under \texttt{perf stat} (cycles, instructions), interleaved in random order; \nrounds{} plain runs for wall-clock time and peak memory \\
 \bottomrule

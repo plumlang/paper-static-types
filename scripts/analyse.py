@@ -75,7 +75,8 @@ def geo_ci(a, b, bs):
 
 nums = {}
 def num(name, value):
-    nums[name] = value
+    # A tiny negative rounds to "-0.0"; print it as 0.0.
+    nums[name] = "0.0" if value in ("-0.0", "+0.0") else value
 
 # Table: cumulative speedup per stage.
 cfgs = [c for c, _ in STAGES]
@@ -189,6 +190,7 @@ for x in benches:
 rows.append(r"\midrule")
 rows.append(f"geo.\\ mean & {100*(gmean(tr)-1):+.1f} & & {100*(gmean(ir)-1):+.1f} & & "
             f"{100*(gmean(mr)-1):+.1f}" + r" \\")
+rows = [r.replace(" -0.0 ", " 0.0 ").replace(" +0.0 ", " 0.0 ") for r in rows]
 (TAB / "nanbox.tex").write_text("\n".join([
     r"\begin{tabular}{@{}l r c r r r@{}}", r"\toprule",
     r"& \multicolumn{2}{c}{cycles (\%)} & instr. & \multicolumn{2}{c}{peak memory} \\",
@@ -212,12 +214,15 @@ with open(TAB / "numbers.tex", "w") as f:
 print("\n".join(f"{k} = {v}" for k, v in sorted(nums.items())))
 
 # Scatter: instruction reduction vs. speedup, base -> final (tests the cost model).
+# Which side of its point each label goes on in fig. 6, so that close points don't overlap.
+LABEL_SIDE = {"cart": "north", "dispatch": "east", "mandelbrot": "east", "jsondoc": "east"}
 with open(DATA / "scatter.dat", "w") as f:
-    f.write("bench iratio speedup ipcratio\n")
+    f.write("bench iratio speedup ipcratio side\n")
     for x in benches:
         i0, i1 = mc(x, BASE, 0), mc(x, FINAL, 0)
         c0, c1 = mc(x, BASE, 1), mc(x, FINAL, 1)
-        f.write(f"{x} {i0/i1:.4f} {speedup(x, BASE, FINAL):.4f} {(i1/c1)/(i0/c0):.4f}\n")
+        side = LABEL_SIDE.get(x, "west")
+        f.write(f"{x} {i0/i1:.4f} {speedup(x, BASE, FINAL):.4f} {(i1/c1)/(i0/c0):.4f} {side}\n")
 
 # Every benchmark at every stage, for the text: \ns<Bench><Stage>, e.g. \nsDispatchFields.
 for x in benches:
